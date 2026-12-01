@@ -43,9 +43,9 @@ export const choicesFor = (
   searchUrl,
 });
 
-/** Where the wizard starts: the first-run recipe as it comes. */
+/** Where the wizard starts on this opening. */
 export function initialChoices(options: SetupOptions): SetupChoices | undefined {
-  const recipe = options.recipes.find((option) => option.id === options.recipe);
+  const recipe = options.recipes.find((option) => option.id === options.choices.recipe);
 
-  return recipe && choicesFor(recipe, { density: "normal", searchUrl: options.searchUrl });
+  return recipe && options.choices;
 }

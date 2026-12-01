@@ -54,6 +54,7 @@ export const Msg = Schema.TaggedUnion({
   /** Escape, or the Back button. */
   BackRequested: {},
   SkipRequested: {},
+  CancelRequested: {},
 });
 
 export type Msg = typeof Msg.Type;
@@ -139,6 +140,7 @@ const isEdit = Schema.is(
     Msg.cases.CustomSearchChosen,
     Msg.cases.SearchTyped,
     Msg.cases.BackRequested,
+    Msg.cases.CancelRequested,
   ]),
 );
 
@@ -164,9 +166,15 @@ function update(msg: Msg, model: Model): Result {
     SearchTyped: ({ url }) =>
       model.choices === null ? next(model) : change(model, { ...model.choices, searchUrl: url }),
     NextRequested: () => forward(model),
-    BackRequested: () =>
-      next(model.step === 0 ? model : { ...model, step: model.step - 1, error: undefined }),
+    BackRequested: () => {
+      if (model.step > 0) return next({ ...model, step: model.step - 1, error: undefined });
+
+      return model.options?.mode === "reopen"
+        ? next(model, [send(I.Cancelled.make({}))])
+        : next(model);
+    },
     SkipRequested: () => (model.saving ? next(model) : next(model, [send(I.Skipped.make({}))])),
+    CancelRequested: () => (model.saving ? next(model) : next(model, [send(I.Cancelled.make({}))])),
   });
 }
 

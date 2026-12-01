@@ -44,6 +44,10 @@ export interface TabCallbacks {
    * that is honored and owns the window-level `setFullScreen` call.
    */
   fullscreenChange(entering: boolean): void;
+  /** False when another tab already owns the one settings document. */
+  settingsNavigation(): boolean;
+  /** A settings document stopped owning any possible preview. */
+  leftSettings(): void;
   /** History-API navigation; anything keyed to the URL has to be reapplied. */
   inPageNavigation(page: PageContents, url: string): void;
   /** Synchronous, because `before-input-event` is: true swallows the key. */
@@ -65,13 +69,15 @@ export interface TabCallbacks {
   connect(page: PageContents): PageSenders;
 }
 
+export const isSettingsUrl = (url: string): boolean =>
+  url === "kvist://settings" || url.startsWith("kvist://settings/");
+
 /**
  * One page and everything keyed to it: strip, find session, error state,
  * context menu. Closed, it goes inert — reaching a destroyed webContents
  * hangs the process, so a dead Tab answers every verb with nothing rather
  * than defending each call site.
  */
-/** A closed tab's page is gone, so nothing more is said to it. */
 function unlessClosed(link: PageSenders, closed: () => boolean): PageSenders {
   return {
     pageBlur: () => closed() || link.pageBlur(),
@@ -97,9 +103,11 @@ export class Tab {
   #on: TabCallbacks;
   #zoom: ZoomStoreAccess;
   #closed = false;
+  #settingsLeft = false;
 
   #title: string;
   #url: string;
+  #documentUrl: string;
   #favicon: string | null = null;
   #loading = true;
   /** Whether this tab currently has something typable focused. */
@@ -135,6 +143,7 @@ export class Tab {
     this.#zoom = zoom;
     this.#title = url;
     this.#url = url;
+    this.#documentUrl = url;
     this.#track();
   }
 
@@ -402,6 +411,11 @@ export class Tab {
     actions.get(id)?.();
   }
 
+  /** A duplicate settings document must not end the remaining document's preview. */
+  suppressSettingsLeave(): void {
+    if (isSettingsUrl(this.#url)) this.#settingsLeft = true;
+  }
+
   /** Hides the menu in the page and drops the stash; a no-op when none is up. */
   hideContextMenu(): void {
     if (this.#menu === null) return;
@@ -415,6 +429,7 @@ export class Tab {
    */
   close(): void {
     if (this.#closed) return;
+    this.#leaveSettings();
     this.#closed = true;
     this.#menu = null;
     this.#page.close();
@@ -422,6 +437,7 @@ export class Tab {
 
   /** Marks a Tab whose page died on its own as inert, without touching it. */
   markDead(): void {
+    this.#leaveSettings();
     this.#closed = true;
     this.#menu = null;
   }
@@ -547,8 +563,16 @@ export class Tab {
     // retry of the same URL renders a new error page rather than a blank
     // view. Our own error page load must not clear it: the second of the two
     // fail events above may not have fired yet, and it must stay deduped.
-    webContents.on("did-start-navigation", (_event, url, _isInPlace, isMainFrame) => {
-      if (isMainFrame && errorPageTarget(url) === null) this.#failedUrl = null;
+    webContents.on("did-start-navigation", (event, url, _isInPlace, isMainFrame) => {
+      if (!isMainFrame) return;
+
+      if (isSettingsUrl(url) && !this.#on.settingsNavigation()) {
+        event.preventDefault();
+
+        return;
+      }
+
+      if (errorPageTarget(url) === null) this.#failedUrl = null;
     });
 
     // A dead renderer is not a destroyed webContents: the view survives, and
@@ -580,6 +604,9 @@ export class Tab {
     };
 
     webContents.on("did-navigate", () => {
+      const previous = this.#documentUrl;
+      const committed = webContents.getURL();
+      this.#documentUrl = committed;
       // The menu's document is gone, and with it the menu; only the stash
       // needs forgetting. No hide is sent — the new page never showed one.
       this.#menu = null;
@@ -593,6 +620,14 @@ export class Tab {
       }
 
       trackUrl();
+
+      if (isSettingsUrl(previous) && !isSettingsUrl(committed) && !this.#settingsLeft) {
+        this.#settingsLeft = true;
+        this.#on.leftSettings();
+      } else if (isSettingsUrl(committed)) {
+        this.#settingsLeft = false;
+      }
+
       this.#applyOriginZoom();
       // The URL Chromium actually committed, not the one the strip shows: an
       // error page is its own document, and styling it as the site that failed
@@ -647,6 +682,12 @@ export class Tab {
         this.#on.externalRequest(details.url, scheme, httpOrigin(webContents.getURL()), false);
       }
     });
+  }
+
+  #leaveSettings(): void {
+    if (this.#settingsLeft || !isSettingsUrl(this.#url)) return;
+    this.#settingsLeft = true;
+    this.#on.leftSettings();
   }
 
   /**

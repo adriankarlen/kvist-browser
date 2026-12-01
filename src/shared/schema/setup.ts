@@ -7,6 +7,10 @@ export const Density = Schema.Literals(["compact", "normal", "comfortable"]);
 
 export type Density = typeof Density.Type;
 
+export const SetupMode = Schema.Literals(["first-run", "reopen"]);
+
+export type SetupMode = typeof SetupMode.Type;
+
 /** Everything the wizard asks. Main turns it into config.toml and, for density, config.css. */
 export const SetupChoices = Schema.Struct({
   recipe: Schema.String,
@@ -34,14 +38,14 @@ export type RecipeOption = typeof RecipeOption.Type;
 
 /** What the wizard needs before it can show the first step. */
 export const SetupOptions = Schema.Struct({
+  mode: SetupMode,
+  /** The values shown on opening. Reopen starts from the live config. */
+  choices: SetupChoices,
   recipes: Schema.Array(RecipeOption),
-  /** The recipe picked first, and the one Skip writes. */
-  recipe: Schema.String,
   omniboxRegions: Schema.Array(Region),
   tabsRegions: Schema.Array(Region),
-  /** False when config.css already exists: Kvist never edits it, so density cannot be saved. */
+  /** False only when first-run cannot create config.css without replacing an existing file. */
   densityAvailable: Schema.Boolean,
-  searchUrl: Schema.String,
 });
 
 export type SetupOptions = typeof SetupOptions.Type;

@@ -39,7 +39,9 @@ const builtInPreset = (name: string): KeymapPreset | undefined => {
 
 /** A built-in preset's keys, from the registry alone. */
 export function builtInKeymap(engine: InputMode, platform = process.platform): Keymap {
-  return { name: engine, bindings: buildKeymap(engine, [], platform).bindings };
+  const built = buildKeymap(engine, [], platform);
+
+  return { name: engine, bindings: built.bindings, conflicts: built.conflicts };
 }
 
 /** Where a user preset lives, relative to the config directory. Problems name it. */

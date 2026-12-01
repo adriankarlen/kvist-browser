@@ -1,0 +1,259 @@
+@layer kvist.components {
+  body {
+    margin: 0;
+    min-width: 40rem;
+    background: var(--kv-settings-bg);
+    color: var(--kv-settings-fg);
+    font-family: var(--kv-font-family);
+  }
+
+  button,
+  input,
+  select {
+    font: inherit;
+  }
+
+  .kv-settings {
+    width: min(var(--kv-settings-width), calc(100% - var(--kv-space) * 2));
+    margin: 0 auto;
+    padding-bottom: calc(var(--kv-space) * var(--kv-density) * 3);
+  }
+
+  /* A scroll-state container styles only its descendants, so the bar is what changes when stuck. */
+  .kv-settings__header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    container-type: scroll-state;
+  }
+
+  .kv-settings__bar {
+    padding: calc(var(--kv-space) * var(--kv-density) * 2)
+      max(var(--kv-space), calc((100% - var(--kv-settings-width)) / 2));
+    background: var(--kv-settings-header-bg);
+    transition: box-shadow var(--kv-motion-duration);
+  }
+
+  @container scroll-state(stuck: top) {
+    .kv-settings__bar {
+      box-shadow: var(--kv-settings-header-stuck-shadow);
+    }
+  }
+
+  .kv-settings__bar,
+  .kv-settings__section-head,
+  .kv-settings__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--kv-gap);
+  }
+
+  .kv-settings__bar,
+  .kv-settings__section-head {
+    justify-content: space-between;
+  }
+
+  .kv-settings__path,
+  .kv-settings__hint,
+  .kv-settings__state {
+    color: var(--kv-settings-muted-fg);
+  }
+
+  .kv-settings__header h1,
+  .kv-settings h2 {
+    color: var(--kv-settings-heading-fg);
+  }
+
+  .kv-settings__state.is-warning {
+    color: var(--kv-settings-state-warning-fg);
+  }
+
+  .kv-settings__error:empty {
+    display: none;
+  }
+
+  .kv-settings__error {
+    color: var(--kv-settings-error-fg);
+  }
+
+  .kv-settings__section + .kv-settings__section,
+  .kv-settings__error + .kv-settings__section {
+    margin-top: calc(var(--kv-space) * var(--kv-density));
+  }
+
+  .kv-settings__section {
+    padding: var(--kv-panel-padding);
+    background: var(--kv-settings-section-bg);
+    border: var(--kv-settings-section-border);
+    border-radius: var(--kv-settings-section-radius);
+    box-shadow: var(--kv-settings-section-shadow);
+  }
+
+  .kv-settings__fields,
+  .kv-settings__tokens {
+    display: grid;
+    gap: var(--kv-gap);
+    margin-top: var(--kv-gap);
+  }
+
+  .kv-settings__fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kv-settings__field,
+  .kv-settings__token {
+    display: grid;
+    gap: calc(var(--kv-gap) / 2);
+  }
+
+  .kv-settings__token {
+    grid-template-columns: minmax(20ch, 1fr) minmax(24ch, 2fr) minmax(18ch, 1fr);
+    align-items: center;
+  }
+
+  .kv-settings__token[hidden] {
+    display: none;
+  }
+
+  .kv-settings__effective {
+    overflow: hidden;
+    color: var(--kv-settings-muted-fg);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .kv-settings input:not([type="checkbox"]),
+  .kv-settings select,
+  .kv-settings__button {
+    min-height: var(--kv-control-height);
+    color: var(--kv-settings-input-fg);
+    background: var(--kv-settings-input-bg);
+    border: var(--kv-settings-input-border);
+    transition:
+      color var(--kv-motion-duration),
+      background-color var(--kv-motion-duration),
+      border-color var(--kv-motion-duration),
+      box-shadow var(--kv-motion-duration);
+  }
+
+  .kv-settings input:not([type="checkbox"]),
+  .kv-settings select {
+    padding: var(--kv-settings-input-padding);
+    border-radius: var(--kv-settings-input-radius);
+  }
+
+  .kv-settings input:not([type="checkbox"]):focus,
+  .kv-settings select:focus {
+    outline: none;
+    border-color: var(--kv-settings-input-focus-border-color);
+    box-shadow: var(--kv-settings-input-focus-shadow);
+  }
+
+  .kv-settings input[type="checkbox"] {
+    accent-color: var(--kv-settings-checkbox-accent);
+  }
+
+  .kv-settings__button {
+    padding: var(--kv-settings-button-padding);
+    border-radius: var(--kv-settings-button-radius);
+    color: var(--kv-settings-button-fg);
+  }
+
+  .kv-settings__button:hover:not(:disabled) {
+    color: var(--kv-settings-button-hover-fg);
+  }
+
+  .kv-settings__button:focus-visible {
+    outline: var(--kv-settings-focus-outline);
+    outline-offset: var(--kv-settings-focus-offset);
+  }
+
+  .kv-settings__button.is-primary {
+    color: var(--kv-settings-primary-fg);
+    background: var(--kv-settings-primary-bg);
+    border-color: var(--kv-settings-primary-bg);
+  }
+
+  .kv-settings__button.is-primary:hover:not(:disabled) {
+    color: var(--kv-settings-primary-fg);
+    background: var(--kv-settings-primary-hover-bg);
+    border-color: var(--kv-settings-primary-hover-bg);
+  }
+
+  .kv-settings__button:disabled {
+    opacity: var(--kv-disabled-opacity);
+    cursor: default;
+  }
+
+  .kv-settings__toast {
+    position: fixed;
+    bottom: var(--kv-settings-toast-offset);
+    left: 50%;
+    z-index: 2;
+    padding: var(--kv-settings-toast-padding);
+    color: var(--kv-settings-toast-fg);
+    background: var(--kv-settings-toast-bg);
+    border: var(--kv-settings-toast-border);
+    border-radius: var(--kv-settings-toast-radius);
+    box-shadow: var(--kv-settings-toast-shadow);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    translate: -50% var(--kv-space);
+    transition:
+      opacity var(--kv-motion-duration),
+      translate var(--kv-motion-duration),
+      visibility 0s var(--kv-motion-duration);
+  }
+
+  .kv-settings__toast.is-visible {
+    opacity: 1;
+    visibility: visible;
+    translate: -50% 0;
+    transition:
+      opacity var(--kv-motion-duration),
+      translate var(--kv-motion-duration);
+  }
+
+  .kv-settings__table-wrap {
+    overflow-x: auto;
+    margin-top: var(--kv-gap);
+  }
+
+  .kv-settings table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .kv-settings th,
+  .kv-settings td {
+    padding: calc(var(--kv-space) * 0.5) var(--kv-gap);
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  .kv-settings tr:hover {
+    background: var(--kv-settings-row-hover-bg);
+  }
+
+  .kv-settings__conflict {
+    color: var(--kv-settings-conflict-fg);
+  }
+
+  .kv-settings__keys {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(var(--kv-gap) / 2);
+  }
+
+  .kv-settings kbd {
+    padding: 0 calc(var(--kv-gap) / 2);
+  }
+
+  @media (max-width: 70rem) {
+    .kv-settings__fields,
+    .kv-settings__token {
+      grid-template-columns: 1fr;
+    }
+  }
+}

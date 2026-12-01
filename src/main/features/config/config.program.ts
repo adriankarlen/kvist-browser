@@ -32,11 +32,15 @@ export interface Model {
   readonly pending: string | null;
   /** The latest config read from disk. */
   readonly loaded: UserConfig | null;
+  /** Problems from the latest file-backed parse. */
+  readonly problems: ReadonlyArray<typeof Problem.Type>;
   /** A config the setup wizard is showing off. It outranks `loaded` until it ends. */
   readonly preview: Preview | null;
 }
 
 export interface Preview {
+  readonly owner: string;
+  readonly revision: number;
   readonly config: UserConfig;
   /** Written to disk: it ends with the next load, which says the same, so nothing flickers. */
   readonly saved: boolean;
@@ -47,6 +51,7 @@ export const init: Model = {
   recipes: [],
   pending: null,
   loaded: null,
+  problems: [],
   preview: null,
 };
 
@@ -64,9 +69,9 @@ export const Msg = Schema.TaggedUnion({
   RecipeChosen: { name: Schema.UndefinedOr(Schema.String) },
   RecipeNotSaved: { reason: Schema.String },
   /** Applied in place of the files until `PreviewEnded`. Nothing is written. */
-  PreviewLoaded: { config: UserConfig },
+  PreviewLoaded: { owner: Schema.String, revision: Schema.Int, config: UserConfig },
   /** Back to what the files say: now, or once `saved` files have been read back. */
-  PreviewEnded: { saved: Schema.Boolean },
+  PreviewEnded: { owner: Schema.String, saved: Schema.Boolean },
 });
 
 export type Msg = typeof Msg.Type;
@@ -139,7 +144,13 @@ export function update(msg: Msg, model: Model): Result {
       const apply = showing ? [] : [Cmd.cases.ApplyConfig.make({ config })];
 
       return next(
-        { ...model, recipes, loaded: config, preview: showing ? model.preview : null },
+        {
+          ...model,
+          recipes,
+          loaded: config,
+          problems,
+          preview: showing ? model.preview : null,
+        },
         [...reported.cmds, ...apply],
         reported.msgs,
       );
@@ -170,12 +181,21 @@ export function update(msg: Msg, model: Model): Result {
     },
     RecipeChosen: ({ name }) => chooseRecipe(name, model),
     RecipeNotSaved: ({ reason }) => next({ ...model, pending: null }, [], [warn(reason)]),
-    PreviewLoaded: ({ config }) =>
-      next({ ...model, preview: { config, saved: false } }, [
+    PreviewLoaded: ({ owner, revision, config }) => {
+      const current = model.preview;
+
+      if (current !== null) {
+        if (current.owner !== owner || revision <= current.revision) return next(model);
+      }
+
+      return next({ ...model, preview: { owner, revision, config, saved: false } }, [
         Cmd.cases.ApplyConfig.make({ config }),
-      ]),
-    PreviewEnded: ({ saved }) => {
-      if (model.preview === null) return next(model);
+      ]);
+    },
+    PreviewEnded: ({ owner, saved }) => {
+      if (model.preview === null || model.preview.owner !== owner) return next(model);
+
+      if (!saved && model.preview.saved) return next(model);
 
       if (saved) return next({ ...model, preview: { ...model.preview, saved } });
 

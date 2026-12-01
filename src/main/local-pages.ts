@@ -1,5 +1,5 @@
 import { extname, join, normalize, sep } from "node:path";
-import { app, protocol } from "electron";
+import { app, protocol, session } from "electron";
 import { readText } from "./platform";
 import {
   DEFAULT_SETTINGS,
@@ -9,6 +9,7 @@ import {
 } from "../shared/config";
 import { LAYER_ORDER, themeCss } from "../shared/theme-css";
 import { resolveUrl } from "../shared/url";
+import { handleSettingsRequest, stampSettingsRequests } from "./settings-page";
 
 /** Config-driven data for the newtab page, served as config.json. */
 export interface NewtabConfig {
@@ -37,7 +38,7 @@ const MIME_TYPES = new Map([
  * the shared reset, tokens, recipe and config.css appended, so it themes
  * like the chrome.
  */
-const PAGES = ["newtab", "error"] as const;
+const PAGES = ["newtab", "error", "settings"] as const;
 
 type LocalPage = (typeof PAGES)[number];
 
@@ -109,6 +110,7 @@ function isLocalPage(hostname: string): hostname is LocalPage {
 
 /** Must be called after app.whenReady(). */
 export function registerKvistProtocol(): void {
+  stampSettingsRequests(session.defaultSession);
   protocol.handle("kvist", async (request) => {
     const url = new URL(request.url);
 
@@ -117,6 +119,12 @@ export function registerKvistProtocol(): void {
     }
 
     const pathname = url.pathname === "/" ? "/index.html" : url.pathname;
+
+    if (
+      url.hostname === "settings" &&
+      ["/state", "/preview", "/save", "/revert"].includes(pathname)
+    )
+      return handleSettingsRequest(request);
 
     // Config-driven data, served rather than read from disk.
     if (url.hostname === "newtab" && pathname === "/config.json") return json(currentConfig);

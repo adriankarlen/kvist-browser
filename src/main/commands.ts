@@ -302,6 +302,14 @@ const COMMANDS = {
   },
   "zoom.set": { run: (a) => a.zoom.set, description: "Set the zoom level", arg: "<level>" },
 
+  "app.setup": {
+    run: (a) => a.app.setup,
+    description: "Open setup with the current choices",
+  },
+  "app.settings": {
+    run: (a) => a.app.settings,
+    description: "Open Kvist settings",
+  },
   "app.quit": {
     run: (a) => a.app.quit,
     description: "Quit Kvist",
@@ -337,6 +345,8 @@ const ALIASES = {
   zoom: "zoom.set",
   style: "style.open",
   recipe: "recipe.use",
+  setup: "app.setup",
+  settings: "app.settings",
   bookmark: "bookmark.toggle",
   bookmarks: "bookmarks.open",
 } satisfies Record<string, CommandName>;

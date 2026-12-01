@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node";
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, FileSystem, Path, Queue, Stream } from "effect";
+import { Effect, FileSystem, Path, Queue, Result, Stream } from "effect";
 import type { Scope } from "effect";
 import { DEFAULT_CONFIG } from "../../shared/config";
 import { describeProblem } from "../features/config/config.program";
@@ -418,6 +418,71 @@ describe("ConfigFiles", () => {
         const options = yield* Effect.flatMap(Effect.service(ConfigFiles), (f) => f.recipeOptions);
 
         expect(options.find(({ id }) => id === "test")?.inputMode).toBe("standard");
+      }),
+    ),
+  );
+
+  it.live("writeSetup atomically replaces existing config and the watcher applies it", () =>
+    withDir(({ write, read }) =>
+      Effect.gen(function* () {
+        yield* write("config.toml", "adblock = true\n");
+        yield* write("config.css", "/* before */\n");
+        const loads = yield* subscribe;
+        const files = yield* ConfigFiles;
+
+        yield* Queue.take(loads);
+        yield* files.writeSetup(() =>
+          Result.succeed({ toml: "adblock = false\n", css: "/* after */\n" }),
+        );
+
+        const saved = yield* Queue.take(loads).pipe(Effect.timeout("1 second"));
+
+        expect(saved.config.settings.adblock).toBe(false);
+        expect(yield* read("config.toml")).toBe("adblock = false\n");
+        expect(yield* read("config.css")).toBe("/* after */\n");
+      }),
+    ),
+  );
+
+  it.live("writeSetup renders from the source read inside the write permit", () =>
+    withDir(({ write, read }) =>
+      Effect.gen(function* () {
+        yield* write("config.toml", 'recipe = "tui"\nadblock = true\n');
+        const files = yield* ConfigFiles;
+        let renderedFrom = "";
+
+        yield* files.setRecipe("modern");
+        yield* files.writeSetup((source) => {
+          renderedFrom = source.toml;
+
+          return Result.succeed({
+            toml: `${source.toml}search = "https://x/?q={q}"\n`,
+            css: undefined,
+          });
+        });
+
+        expect(renderedFrom).toContain('recipe = "modern"');
+        expect(yield* read("config.toml")).toBe(
+          'recipe = "modern"\nadblock = true\nsearch = "https://x/?q={q}"\n',
+        );
+      }),
+    ),
+  );
+
+  it.live("writeSetup refuses a config read error instead of treating it as empty", () =>
+    withDir(({ dir }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const files = yield* ConfigFiles;
+
+        yield* fs.makeDirectory(path.join(dir, "config.toml")).pipe(Effect.orDie);
+
+        const error = yield* Effect.flip(
+          files.writeSetup(() => Result.succeed({ toml: "adblock = false\n", css: undefined })),
+        );
+
+        expect(error.reason).toMatch(/^could not read config\.toml/);
       }),
     ),
   );

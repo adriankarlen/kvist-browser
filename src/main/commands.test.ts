@@ -108,6 +108,8 @@ function createStubs(
   const userStyles = { filesFor: vi.fn<(url: string) => string[]>(() => []) };
   const palette = { isOn: () => paletteOn, summon: vi.fn<(text: string) => void>() };
   const recipes = { choose: vi.fn<(name: string | undefined) => void>() };
+  const setup = { open: vi.fn<() => void>() };
+  const settings = { open: vi.fn<() => void>() };
 
   // SAFETY: partial stubs — createActions only reaches the members defined above.
   const actions = createActions(
@@ -130,6 +132,8 @@ function createStubs(
     getSearchUrl,
     palette,
     recipes,
+    setup,
+    settings,
   );
 
   return {
@@ -149,6 +153,8 @@ function createStubs(
     quit,
     palette,
     recipes,
+    setup,
+    settings,
   };
 }
 
@@ -180,6 +186,8 @@ test("every command reaches the thing it names", () => {
     bookmarks,
     quit,
     recipes,
+    setup,
+    settings,
   } = createStubs();
 
   // One entry per command in the table, so a mapping that points at the wrong
@@ -232,6 +240,8 @@ test("every command reaches the thing it names", () => {
     ["recipe.use", () => recipes.choose.mock.calls.length === 1],
     ["bookmark.toggle", () => bookmarks.toggle.mock.calls.length === 1],
     ["bookmarks.open", () => sent.some(({ channel }) => channel === "bookmarksOpen")],
+    ["app.setup", () => setup.open.mock.calls.length === 1],
+    ["app.settings", () => settings.open.mock.calls.length === 1],
     ["app.quit", () => quit.mock.calls.length === 1],
     ["app.devtools", () => active.toggleDevTools.mock.calls.length === 1],
   ];

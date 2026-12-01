@@ -198,6 +198,20 @@ describe("problems", () => {
     ]);
   });
 
+  test("the inspector gets structured conflicts and binding sources", () => {
+    const defaults = buildKeymap("vim", [], "linux");
+    const configured = build('[keys.normal]\n"J" = "tab.next"');
+    const preset = buildKeymap("vim", [layer('[keys.normal]\n"J" = "tab.next"', "mine.toml")]);
+    const hidden = build('[keys.normal]\n"g" = "tab.new"');
+
+    expect(defaults.bindings.find(({ notation }) => notation === "t")?.source).toBe("default");
+    expect(configured.bindings.find(({ notation }) => notation === "J")?.source).toBe("config");
+    expect(preset.bindings.find(({ notation }) => notation === "J")?.source).toBe("preset");
+    expect(hidden.conflicts).toMatchObject([
+      { table: "normal", notation: "g", reason: expect.stringContaining("hides") },
+    ]);
+  });
+
   test("a chord hides a modal key it shares a key with", () => {
     const built = build(`
       [keys.normal]

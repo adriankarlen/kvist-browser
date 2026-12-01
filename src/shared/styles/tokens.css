@@ -353,6 +353,54 @@
     --kv-setup-button-radius: var(--kv-radius-control);
     --kv-setup-error-fg: var(--kv-color-danger);
 
+    --kv-settings-width: 110ch;
+    --kv-settings-bg: var(--kv-color-bg);
+    --kv-settings-fg: var(--kv-color-fg);
+    --kv-settings-muted-fg: var(--kv-color-fg-faint);
+    --kv-settings-heading-fg: var(--kv-color-accent);
+    --kv-settings-state-warning-fg: var(--kv-color-warning);
+    /* the title and Save bar, which sticks to the top as the page scrolls */
+    --kv-settings-header-bg: var(--kv-settings-bg);
+    --kv-settings-header-stuck-shadow: 0 var(--kv-separator-width) 0 var(--kv-color-border);
+    --kv-settings-section-bg: var(--kv-panel-bg);
+    --kv-settings-section-border: var(--kv-panel-border);
+    --kv-settings-section-radius: var(--kv-panel-radius);
+    --kv-settings-section-shadow: var(--kv-panel-shadow);
+    --kv-settings-input-bg: var(--kv-color-bg-raised);
+    --kv-settings-input-fg: var(--kv-color-fg);
+    --kv-settings-input-border: var(--kv-panel-border);
+    --kv-settings-input-radius: var(--kv-radius-control);
+    --kv-settings-input-padding: 0 1ch;
+    --kv-settings-input-focus-border-color: var(--kv-color-accent);
+    --kv-settings-input-focus-shadow: none;
+    --kv-settings-checkbox-accent: var(--kv-color-accent);
+    --kv-settings-row-hover-bg: var(--kv-color-bg-raised);
+    --kv-settings-conflict-fg: var(--kv-color-danger);
+    --kv-settings-primary-bg: var(--kv-color-accent);
+    --kv-settings-primary-fg: var(--kv-color-on-accent);
+    --kv-settings-primary-hover-bg: color-mix(
+      in srgb,
+      var(--kv-color-accent) 85%,
+      var(--kv-color-fg)
+    );
+    --kv-settings-button-fg: var(--kv-color-fg-dim);
+    --kv-settings-button-hover-fg: var(--kv-color-accent);
+    --kv-settings-button-radius: var(--kv-radius-control);
+    --kv-settings-button-padding: 0 1ch;
+    /* Never none: the page is a form, so keyboard focus must always show. */
+    --kv-settings-focus-outline: var(--kv-border-width) var(--kv-border-style)
+      var(--kv-color-accent);
+    --kv-settings-focus-offset: 2px;
+    --kv-settings-error-fg: var(--kv-color-danger);
+    /* the confirmation that pops up after a save or revert */
+    --kv-settings-toast-bg: var(--kv-panel-bg);
+    --kv-settings-toast-fg: var(--kv-color-fg);
+    --kv-settings-toast-border: var(--kv-border-width) var(--kv-border-style) var(--kv-color-accent);
+    --kv-settings-toast-radius: var(--kv-panel-radius);
+    --kv-settings-toast-shadow: var(--kv-shadow-overlay);
+    --kv-settings-toast-padding: calc(var(--kv-space) * var(--kv-density)) calc(var(--kv-space) * 2);
+    --kv-settings-toast-offset: calc(var(--kv-space) * 3);
+
     /* the candidate dropdown under a text input (command line, omnibox) */
     --kv-completion-bg: var(--kv-panel-bg);
     --kv-completion-border-color: var(--kv-border-color);

@@ -6,14 +6,21 @@ import { type SetupLease, SetupOverlay, type SetupView } from "./setup-overlay";
 const bounds: Rect = { x: 0, y: 40, width: 1000, height: 700 };
 
 const options: SetupOptions = {
+  mode: "first-run",
+  choices: {
+    recipe: "tui",
+    inputMode: "vim",
+    omnibox: "top",
+    tabs: "top",
+    density: "normal",
+    searchUrl: "https://duckduckgo.com/?q={q}",
+  },
   recipes: [
     { id: "tui", name: "tui", description: "", inputMode: "vim", omnibox: "top", tabs: "top" },
   ],
-  recipe: "tui",
   omniboxRegions: ["top", "floating"],
   tabsRegions: ["top"],
   densityAvailable: true,
-  searchUrl: "https://duckduckgo.com/?q={q}",
 };
 
 const view = (changes: Partial<SetupView> = {}): SetupView => ({

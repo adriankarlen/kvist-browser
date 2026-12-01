@@ -4,6 +4,15 @@ import type { SetupOptions } from "../shared/setup";
 import { Cmd, init, type Model, Msg, program, stepOf } from "./setup.program";
 
 const options: SetupOptions = {
+  mode: "first-run",
+  choices: {
+    recipe: "tui",
+    inputMode: "vim",
+    omnibox: "top",
+    tabs: "top",
+    density: "normal",
+    searchUrl: "https://duckduckgo.com/?q={q}",
+  },
   recipes: [
     {
       id: "test",
@@ -15,11 +24,9 @@ const options: SetupOptions = {
     },
     { id: "tui", name: "tui", description: "", inputMode: "vim", omnibox: "top", tabs: "top" },
   ],
-  recipe: "tui",
   omniboxRegions: ["top", "floating"],
   tabsRegions: ["top", "bottom", "left", "right"],
   densityAvailable: true,
-  searchUrl: "https://duckduckgo.com/?q={q}",
 };
 
 function run(start: Model, ...msgs: Msg[]): { model: Model; cmds: Cmd[] } {
@@ -122,6 +129,21 @@ describe("setup wizard", () => {
   test("Skip asks main to write the default", () => {
     expect(run(open(), Msg.cases.SkipRequested.make({})).cmds).toEqual([
       Cmd.cases.SendToMain.make({ intent: SetupIntent.cases.Skipped.make({}) }),
+    ]);
+  });
+
+  test("reopened setup cancels from the first step", () => {
+    const reopened = {
+      ...options,
+      mode: "reopen" as const,
+      choices: { ...options.choices, tabs: "left" as const },
+    };
+
+    const model = run(init, Msg.cases.Opened.make({ seq: 1, options: reopened })).model;
+    const cancelled = run(model, back);
+
+    expect(cancelled.cmds).toEqual([
+      Cmd.cases.SendToMain.make({ intent: SetupIntent.cases.Cancelled.make({}) }),
     ]);
   });
 

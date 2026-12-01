@@ -41,6 +41,7 @@ import {
 } from "../features/tabs/tabs.program";
 import type { PageContents } from "../page-host";
 import type { PageSenders } from "../links";
+import { isSettingsUrl } from "../tab";
 import { CompletionOverlay } from "../completion-overlay";
 import { ViewStack } from "../view-stack";
 import {
@@ -69,6 +70,9 @@ import { resolveUrl } from "../../shared/url";
 import { isPalette } from "../../shared/layout";
 import { serve } from "../services/surface";
 import { mountSetupView } from "./setup-view";
+import { Msg as SetupMsg } from "../features/setup/setup.program";
+import { Msg as SettingsMsg } from "../features/settings/settings.program";
+import { activeSetupChoices } from "../setup-files";
 
 import { mainStore, runtime, useSync } from "./runtime";
 import { nextTurn } from "../../shared/tea/store";
@@ -188,6 +192,16 @@ export function createWindow(saved: SessionState | null): void {
     key: (input, source) => onKey(input, source),
     isBookmarked: (url) => mainStore().get().library.bookmarked.has(url),
     connectPage,
+    leftSettings: () => {
+      const model = mainStore().get();
+
+      const revision =
+        model.config.preview?.owner === "settings"
+          ? model.config.preview.revision
+          : model.settings.revision;
+
+      mainStore().dispatch(SettingsMsg.cases.SettingsPageLeft.make({ revision }));
+    },
     // Both halves of "the URL changed". Styles key on the URL, not the
     // document, so a SPA changing routes is restyled with nothing reloading.
     navigated: (contents, url) => {
@@ -421,6 +435,37 @@ export function createWindow(saved: SessionState | null): void {
     },
     {
       choose: (name) => mainStore().dispatch(ConfigMsg.cases.RecipeChosen.make({ name })),
+    },
+    {
+      open: () => {
+        const model = mainStore().get();
+
+        if (model.config.preview?.owner === "settings") {
+          messages.warn("save or revert settings before opening setup");
+
+          return;
+        }
+
+        mainStore().dispatch(
+          SetupMsg.cases.SetupOpened.make({ active: activeSetupChoices(currentConfig()) }),
+        );
+      },
+    },
+    {
+      open: () => {
+        const model = mainStore().get();
+
+        if (model.setup.open) {
+          messages.warn("finish or cancel setup before opening settings");
+
+          return;
+        }
+
+        const settings = [...model.tabs.snapshots].find(([, tab]) => isSettingsUrl(tab.url));
+
+        if (settings === undefined) tabs.create("kvist://settings");
+        else mainStore().dispatch(TabsMsg.cases.TabActivated.make({ id: settings[0] }));
+      },
     },
   );
 

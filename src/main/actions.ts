@@ -25,6 +25,14 @@ export interface RecipeAccess {
   choose(name: string | undefined): void;
 }
 
+export interface SetupAccess {
+  open(): void;
+}
+
+export interface SettingsAccess {
+  open(): void;
+}
+
 export interface TabsAccess {
   /** The tab every "do this to the page" verb belongs to, if there is one. */
   readonly active: Tab | undefined;
@@ -195,6 +203,8 @@ export interface Actions {
     set: Action;
   };
   app: {
+    setup: Action;
+    settings: Action;
     quit: Action;
     devtools: Action;
   };
@@ -216,6 +226,8 @@ export function createActions(
   getSearchUrl: () => string,
   palette: PaletteAccess,
   recipes: RecipeAccess,
+  setup: SetupAccess,
+  settings: SettingsAccess,
 ): Actions {
   const focusChrome = (): void => {
     if (!win.isDestroyed()) win.webContents.focus();
@@ -528,6 +540,8 @@ export function createActions(
       },
     },
     app: {
+      setup: () => setup.open(),
+      settings: () => settings.open(),
       quit,
       devtools: () => tabs.active?.toggleDevTools(),
     },

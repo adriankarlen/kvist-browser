@@ -28,7 +28,7 @@ import {
   type RecipeSource,
 } from "../recipes";
 import { BASE_SETTINGS, parseSettings, readRecipeName } from "../settings";
-import { recipeOption, type SetupFiles } from "../setup-files";
+import { recipeOption, type SetupFiles, type SetupSource } from "../setup-files";
 
 const CSS_FILE = "config.css";
 const TOML_FILE = "config.toml";
@@ -86,6 +86,12 @@ export class ConfigFiles extends Context.Service<
      * keeps config.css as it is on disk.
      */
     readonly preview: (files: SetupFiles) => Effect.Effect<LoadedConfig>;
+    /** Current text for a later setup edit. */
+    readonly setupSource: Effect.Effect<SetupSource, SetupNotSaved>;
+    /** Renders from current text inside the write permit, then replaces the files atomically. */
+    readonly writeSetup: (
+      render: (source: SetupSource) => Result.Result<SetupFiles, string>,
+    ) => Effect.Effect<void, SetupNotSaved>;
     /** Every recipe that can be picked, with its name and the settings it brings. */
     readonly recipeOptions: Effect.Effect<ReadonlyArray<RecipeOption>>;
     readonly cssExists: Effect.Effect<boolean>;
@@ -263,15 +269,18 @@ export class ConfigFiles extends Context.Service<
           );
 
         // Where the bytes live: a dotfile repo's symlink is followed, so the link itself survives.
-        const realTomlPath = fs
-          .realPath(tomlPath)
-          .pipe(
-            Effect.catchTag("PlatformError", (error) =>
-              Predicate.isTagged(error.reason, "NotFound")
-                ? Effect.succeed(tomlPath)
-                : Effect.fail(error),
-            ),
-          );
+        const realPath = (target: string) =>
+          fs
+            .realPath(target)
+            .pipe(
+              Effect.catchTag("PlatformError", (error) =>
+                Predicate.isTagged(error.reason, "NotFound")
+                  ? Effect.succeed(target)
+                  : Effect.fail(error),
+              ),
+            );
+
+        const realTomlPath = realPath(tomlPath);
 
         /** Written beside the target and renamed over it, so a failed write leaves the old file. */
         const replaceAtomically = (target: string, text: string) =>
@@ -376,7 +385,83 @@ export class ConfigFiles extends Context.Service<
         const isAlreadyExists = (error: PlatformError.PlatformError): boolean =>
           Predicate.isTagged(error.reason, "AlreadyExists");
 
-        // config.toml last: once it exists the setup is done, so nothing may fail after it.
+        const readForSetup = (file: string): Effect.Effect<string, SetupNotSaved> =>
+          fs.readFileString(path.join(dir, file)).pipe(
+            Effect.catchTag("PlatformError", (error) =>
+              Predicate.isTagged(error.reason, "NotFound")
+                ? Effect.succeed("")
+                : Effect.fail(
+                    new SetupNotSaved({
+                      reason: `could not read ${file}: ${error.message}`,
+                      exists: false,
+                    }),
+                  ),
+            ),
+          );
+
+        const setupSource: Effect.Effect<SetupSource, SetupNotSaved> = Effect.all({
+          css: readForSetup(CSS_FILE),
+          toml: readForSetup(TOML_FILE),
+        });
+
+        const writeForSetup = (file: string, target: string, text: string) =>
+          replaceAtomically(target, text).pipe(
+            Effect.catchTag("PlatformError", (error) => Effect.fail(notWritten(file, error))),
+          );
+
+        const writeSetup = (
+          render: (source: SetupSource) => Result.Result<SetupFiles, string>,
+        ): Effect.Effect<void, SetupNotSaved> =>
+          writing.withPermit(
+            Effect.gen(function* () {
+              const previous = yield* setupSource;
+              const rendered = render(previous);
+
+              if (Result.isFailure(rendered))
+                return yield* new SetupNotSaved({ reason: rendered.failure, exists: false });
+              const files = rendered.success;
+              const cssPath = path.join(dir, CSS_FILE);
+
+              const cssTarget = yield* realPath(cssPath).pipe(
+                Effect.catchTag("PlatformError", (error) =>
+                  Effect.fail(notWritten(CSS_FILE, error)),
+                ),
+              );
+
+              const tomlTarget = yield* realPath(tomlPath).pipe(
+                Effect.catchTag("PlatformError", (error) =>
+                  Effect.fail(notWritten(TOML_FILE, error)),
+                ),
+              );
+
+              const cssExisted = yield* fs
+                .exists(cssPath)
+                .pipe(
+                  Effect.catchTag("PlatformError", (error) =>
+                    Effect.fail(notWritten(CSS_FILE, error)),
+                  ),
+                );
+
+              let cssWritten = false;
+
+              if (files.css !== undefined) {
+                yield* writeForSetup(CSS_FILE, cssTarget, files.css);
+                cssWritten = true;
+              }
+
+              yield* writeForSetup(TOML_FILE, tomlTarget, files.toml).pipe(
+                Effect.onError(() => {
+                  if (!cssWritten) return Effect.void;
+
+                  return cssExisted
+                    ? Effect.ignore(replaceAtomically(cssTarget, previous.css))
+                    : Effect.ignore(fs.remove(cssPath));
+                }),
+              );
+              yield* Queue.offer(written, undefined);
+            }),
+          );
+
         const writeFirstRun = (files: SetupFiles): Effect.Effect<void, SetupNotSaved> =>
           Effect.gen(function* () {
             yield* fs
@@ -414,7 +499,16 @@ export class ConfigFiles extends Context.Service<
             yield* Queue.offer(written, undefined);
           }).pipe((effect) => writing.withPermit(effect));
 
-        return { changes, setRecipe, preview, recipeOptions, cssExists, writeFirstRun };
+        return {
+          changes,
+          setRecipe,
+          preview,
+          setupSource,
+          writeSetup,
+          recipeOptions,
+          cssExists,
+          writeFirstRun,
+        };
       }),
     );
   }
