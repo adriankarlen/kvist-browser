@@ -169,14 +169,17 @@ describe("preview", () => {
 
   const loaded = update(Msg.cases.ConfigLoaded.make({ config, problems: [], recipes }), init).model;
 
+  const load = (owner = "test", revision = 1) =>
+    Msg.cases.PreviewLoaded.make({ owner, revision, config: previewed });
+
   test("is applied in place of the files", () => {
-    const shown = update(Msg.cases.PreviewLoaded.make({ config: previewed }), loaded);
+    const shown = update(load(), loaded);
 
     expect(shown.cmds).toEqual([apply(previewed)]);
   });
 
   test("a save during a preview is kept, not applied over it", () => {
-    const shown = update(Msg.cases.PreviewLoaded.make({ config: previewed }), loaded).model;
+    const shown = update(load(), loaded).model;
 
     const saved = update(
       Msg.cases.ConfigLoaded.make({ config: onDisk, problems: [], recipes }),
@@ -186,15 +189,24 @@ describe("preview", () => {
     expect(saved.cmds).toEqual([]);
     expect(saved.model.loaded).toEqual(onDisk);
 
-    const ended = update(Msg.cases.PreviewEnded.make({ saved: false }), saved.model);
+    const ended = update(Msg.cases.PreviewEnded.make({ owner: "test", saved: false }), saved.model);
 
     expect(ended.model.preview).toBeNull();
     expect(ended.cmds).toEqual([apply(onDisk)]);
   });
 
+  test("a late cancel cannot end a saved preview", () => {
+    const shown = update(load(), loaded).model;
+    const saved = update(Msg.cases.PreviewEnded.make({ owner: "test", saved: true }), shown).model;
+    const late = update(Msg.cases.PreviewEnded.make({ owner: "test", saved: false }), saved);
+
+    expect(late.model.preview).toEqual(saved.preview);
+    expect(late.cmds).toEqual([]);
+  });
+
   test("a saved preview stays up until the files are read back", () => {
-    const shown = update(Msg.cases.PreviewLoaded.make({ config: previewed }), loaded).model;
-    const saved = update(Msg.cases.PreviewEnded.make({ saved: true }), shown);
+    const shown = update(load(), loaded).model;
+    const saved = update(Msg.cases.PreviewEnded.make({ owner: "test", saved: true }), shown);
 
     expect(saved.cmds).toEqual([]);
 
@@ -207,7 +219,37 @@ describe("preview", () => {
     expect(reread.cmds).toEqual([apply(previewed)]);
   });
 
+  test("a different owner cannot replace or end a preview", () => {
+    const shown = update(load("setup"), loaded).model;
+
+    const replaced = update(
+      Msg.cases.PreviewLoaded.make({ owner: "settings", revision: 1, config: onDisk }),
+      shown,
+    );
+
+    const ended = update(Msg.cases.PreviewEnded.make({ owner: "settings", saved: false }), shown);
+
+    expect(replaced.model.preview).toEqual(shown.preview);
+    expect(replaced.cmds).toEqual([]);
+    expect(ended.model.preview).toEqual(shown.preview);
+    expect(ended.cmds).toEqual([]);
+  });
+
+  test("an older revision from the same owner is ignored", () => {
+    const shown = update(load("settings", 2), loaded).model;
+
+    const stale = update(
+      Msg.cases.PreviewLoaded.make({ owner: "settings", revision: 1, config: onDisk }),
+      shown,
+    );
+
+    expect(stale.model.preview).toEqual(shown.preview);
+    expect(stale.cmds).toEqual([]);
+  });
+
   test("ending no preview does nothing", () => {
-    expect(update(Msg.cases.PreviewEnded.make({ saved: false }), loaded).cmds).toEqual([]);
+    expect(
+      update(Msg.cases.PreviewEnded.make({ owner: "test", saved: false }), loaded).cmds,
+    ).toEqual([]);
   });
 });

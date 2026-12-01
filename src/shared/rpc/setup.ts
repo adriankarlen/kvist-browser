@@ -19,6 +19,7 @@ export const SetupIntent = Schema.TaggedUnion({
   ChoicesChanged: { choices: SetupChoices },
   Finished: { choices: SetupChoices },
   Skipped: {},
+  Cancelled: {},
 });
 
 export type SetupIntent = typeof SetupIntent.Type;

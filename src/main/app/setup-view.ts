@@ -36,6 +36,7 @@ function serveSetup(contents: Electron.WebContents): SetupSenders {
                   dispatch(SetupMsg.cases.SetupChoicesChanged.make({ choices })),
                 Finished: ({ choices }) => dispatch(SetupMsg.cases.SetupFinished.make({ choices })),
                 Skipped: () => dispatch(SetupMsg.cases.SetupSkipped.make({})),
+                Cancelled: () => dispatch(SetupMsg.cases.SetupCancelled.make({})),
               }),
             ),
         }),

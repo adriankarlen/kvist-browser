@@ -206,8 +206,8 @@
             <dd>{engineName}</dd>
           </dl>
           <p class="kv-setup__intro">
-            Finish writes these to config.toml in your config directory. It is plain text: edit it
-            any time, and Kvist reloads it on save.
+            {options.mode === "first-run" ? "Finish" : "Save"} writes these choices to your Kvist
+            config. Existing hand-written settings stay as they are.
           </p>
         {/if}
       </div>
@@ -222,9 +222,14 @@
         class="kv-setup__button kv-setup__skip"
         type="button"
         disabled={model.saving}
-        onclick={() => send(Msg.cases.SkipRequested.make({}))}
+        onclick={() =>
+          send(
+            options.mode === "first-run"
+              ? Msg.cases.SkipRequested.make({})
+              : Msg.cases.CancelRequested.make({}),
+          )}
       >
-        Skip
+        {options.mode === "first-run" ? "Skip" : "Cancel"}
       </button>
       <span class="kv-setup__keys">Enter next · Esc back</span>
       <button
@@ -236,7 +241,7 @@
         Back
       </button>
       <button class="kv-setup__button is-primary" type="submit" disabled={model.saving}>
-        {last ? "Finish" : "Next"}
+        {last ? (options.mode === "first-run" ? "Finish" : "Save") : "Next"}
       </button>
     </div>
   </form>

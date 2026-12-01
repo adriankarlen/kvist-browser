@@ -6,7 +6,25 @@ import { Msg as MessagesMsg } from "../messages/messages.program";
 import { Msg as VimMsg } from "../vim/vim.program";
 import { Cmd, init, Msg, type Model, update } from "./setup.program";
 
+const choices: SetupChoices = {
+  recipe: "test",
+  inputMode: "standard",
+  omnibox: "floating",
+  tabs: "left",
+  density: "compact",
+  searchUrl: DEFAULT_SETTINGS.searchUrl,
+};
+
 const options: SetupOptions = {
+  mode: "first-run",
+  choices: {
+    ...choices,
+    recipe: "tui",
+    inputMode: "vim",
+    omnibox: "top",
+    tabs: "top",
+    density: "normal",
+  },
   recipes: [
     {
       id: "test",
@@ -18,20 +36,9 @@ const options: SetupOptions = {
     },
     { id: "tui", name: "tui", description: "", inputMode: "vim", omnibox: "top", tabs: "top" },
   ],
-  recipe: "tui",
   omniboxRegions: ["top", "floating"],
   tabsRegions: ["top", "bottom", "left", "right"],
   densityAvailable: true,
-  searchUrl: DEFAULT_SETTINGS.searchUrl,
-};
-
-const choices: SetupChoices = {
-  recipe: "test",
-  inputMode: "standard",
-  omnibox: "floating",
-  tabs: "left",
-  density: "compact",
-  searchUrl: DEFAULT_SETTINGS.searchUrl,
 };
 
 const opened = (): Model => {
@@ -54,7 +61,9 @@ describe("setup", () => {
     const [preview] = loaded.cmds;
 
     expect(preview !== undefined && Cmd.guards.PreviewSetup(preview) && preview).toMatchObject({
-      files: { toml: expect.stringContaining('recipe = "tui"\n'), css: undefined },
+      mode: "first-run",
+      choices: options.choices,
+      previous: options.choices,
       revision: 1,
     });
   });
@@ -78,7 +87,33 @@ describe("setup", () => {
       changed.model,
     );
 
-    expect(latest.msgs).toEqual([ConfigMsg.cases.PreviewLoaded.make({ config: DEFAULT_CONFIG })]);
+    expect(latest.msgs).toEqual([
+      ConfigMsg.cases.PreviewLoaded.make({
+        owner: "setup",
+        revision: 2,
+        config: DEFAULT_CONFIG,
+      }),
+    ]);
+  });
+
+  test("preview failures warn once and clear after the next successful preview", () => {
+    const failed = update(Msg.cases.SetupPreviewFailed.make({ reason: "bad TOML" }), opened());
+
+    expect(failed.model.error).toBe("bad TOML");
+    expect(failed.msgs).toHaveLength(1);
+    expect(
+      update(Msg.cases.SetupPreviewFailed.make({ reason: "bad TOML" }), failed.model).msgs,
+    ).toEqual([]);
+
+    const loaded = update(
+      Msg.cases.SetupPreviewLoaded.make({
+        config: DEFAULT_CONFIG,
+        revision: failed.model.revision,
+      }),
+      failed.model,
+    );
+
+    expect(loaded.model.error).toBeNull();
   });
 
   test("a half-typed search URL still previews the rest", () => {
@@ -96,15 +131,19 @@ describe("setup", () => {
     expect(finished.model.saving).toBe(true);
     const [write] = finished.cmds;
 
-    expect(write !== undefined && Cmd.guards.WriteSetup(write) && write.files).toMatchObject({
-      toml: expect.stringContaining('[layout.omnibox]\nregion = "floating"'),
-      css: expect.stringContaining("--kv-density: 0.85;"),
+    expect(write !== undefined && Cmd.guards.WriteSetup(write) && write).toMatchObject({
+      mode: "first-run",
+      choices,
+      previous: options.choices,
     });
 
     const written = update(Msg.cases.SetupWritten.make({}), finished.model);
 
     expect(written.model.open).toBe(false);
-    expect(written.msgs).toEqual([ConfigMsg.cases.PreviewEnded.make({ saved: true }), toPage]);
+    expect(written.msgs).toEqual([
+      ConfigMsg.cases.PreviewEnded.make({ owner: "setup", saved: true }),
+      toPage,
+    ]);
   });
 
   test("Finish refuses bad choices and says why", () => {
@@ -122,13 +161,53 @@ describe("setup", () => {
 
     expect(skipped.cmds).toEqual([
       Cmd.cases.WriteSetup.make({
-        files: {
-          toml: '# Written by the Kvist setup wizard. Edit it freely; Kvist reloads it on save.\nrecipe = "tui"\n',
-          css: undefined,
-        },
+        mode: "first-run",
+        choices: options.choices,
+        previous: options.choices,
+        recipe: options.recipes[1]!,
+        densityAvailable: true,
       }),
     ]);
-    expect(skipped.msgs).toEqual([ConfigMsg.cases.PreviewEnded.make({ saved: false })]);
+    expect(skipped.msgs).toEqual([
+      ConfigMsg.cases.PreviewEnded.make({ owner: "setup", saved: false }),
+    ]);
+  });
+
+  test("reopening forwards active choices and cancellation restores the files", () => {
+    const active = { ...choices, recipe: "test" as const };
+    const opened = update(Msg.cases.SetupOpened.make({ active }), init);
+
+    expect(opened.cmds).toEqual([Cmd.cases.LoadSetupOptions.make({ active })]);
+
+    const loaded = update(
+      Msg.cases.SetupOptionsLoaded.make({
+        options: { ...options, mode: "reopen", choices: active },
+      }),
+      opened.model,
+    ).model;
+
+    const cancelled = update(Msg.cases.SetupCancelled.make({}), loaded);
+
+    expect(cancelled.model.open).toBe(false);
+    expect(cancelled.msgs).toEqual([
+      ConfigMsg.cases.PreviewEnded.make({ owner: "setup", saved: false }),
+      toPage,
+    ]);
+  });
+
+  test("first-run and in-flight setup ignore cancellation", () => {
+    const firstRun = opened();
+
+    expect(update(Msg.cases.SetupCancelled.make({}), firstRun).model).toEqual(firstRun);
+
+    const reopen = update(
+      Msg.cases.SetupOptionsLoaded.make({ options: { ...options, mode: "reopen" } }),
+      update(Msg.cases.SetupOpened.make({ active: options.choices }), init).model,
+    ).model;
+
+    const saving = update(Msg.cases.SetupFinished.make({ choices }), reopen).model;
+
+    expect(update(Msg.cases.SetupCancelled.make({}), saving).model).toEqual(saving);
   });
 
   test("a failed write keeps the wizard open with the reason", () => {
@@ -147,7 +226,7 @@ describe("setup", () => {
 
     expect(superseded.model.open).toBe(false);
     expect(superseded.msgs.slice(0, 2)).toEqual([
-      ConfigMsg.cases.PreviewEnded.make({ saved: false }),
+      ConfigMsg.cases.PreviewEnded.make({ owner: "setup", saved: false }),
       toPage,
     ]);
   });

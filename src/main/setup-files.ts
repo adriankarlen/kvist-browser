@@ -1,8 +1,16 @@
-import { Schema } from "effect";
-import { DEFAULT_RECIPE, DEFAULT_SETTINGS } from "../shared/config";
+import { Result, Schema } from "effect";
+import { DEFAULT_RECIPE, DEFAULT_SETTINGS, type UserConfig } from "../shared/config";
+import {
+  readThemeOverrides,
+  withThemeOverrides,
+  withTomlEdits,
+  type TomlEdit,
+} from "./config-edit";
 import { SUPPORT } from "../shared/layout";
 import {
+  choicesFor,
   DENSITY_SCALE,
+  type Density,
   FIRST_RUN_RECIPE,
   type RecipeOption,
   type SetupChoices,
@@ -15,6 +23,11 @@ import { SearchTemplate } from "./settings";
 export interface SetupFiles {
   readonly toml: string;
   readonly css: string | undefined;
+}
+
+export interface SetupSource {
+  readonly toml: string;
+  readonly css: string;
 }
 
 /** A parsed recipe as the wizard offers it. */
@@ -33,17 +46,59 @@ export function recipeOption(id: string, recipe: ParsedRecipe): RecipeOption {
 export const firstRunRecipe = (catalog: ReadonlyArray<string>): string =>
   catalog.includes(FIRST_RUN_RECIPE) ? FIRST_RUN_RECIPE : DEFAULT_RECIPE;
 
+const densityFor = (css: string, recipeCss: string): Density => {
+  const values = [...`${recipeCss}\n${css}`.matchAll(/--kv-density\s*:\s*([^;}]+)/g)];
+  const last = values.at(-1)?.[1]?.trim();
+
+  if (last === String(DENSITY_SCALE.compact)) return "compact";
+
+  if (last === String(DENSITY_SCALE.comfortable)) return "comfortable";
+
+  return "normal";
+};
+
+/** The wizard fields as they exist in the config that is currently applied. */
+export function activeSetupChoices(config: UserConfig): SetupChoices {
+  const { settings } = config;
+
+  return {
+    recipe: config.recipe.name,
+    inputMode: settings.inputMode,
+    omnibox: settings.layout.omnibox.region,
+    tabs: settings.layout.tabs.region,
+    density: densityFor(config.css, config.recipe.css),
+    searchUrl: settings.searchUrl,
+  };
+}
+
 export function setupOptions(
   recipes: ReadonlyArray<RecipeOption>,
   cssExists: boolean,
+  active?: SetupChoices,
 ): SetupOptions {
+  const recipeId = active?.recipe ?? firstRunRecipe(recipes.map((recipe) => recipe.id));
+  const recipe = recipes.find((option) => option.id === recipeId);
+
+  const choices =
+    active ??
+    (recipe === undefined
+      ? undefined
+      : choicesFor(recipe, {
+          density: "normal",
+          searchUrl: DEFAULT_SETTINGS.searchUrl,
+        }));
+
+  if (choices === undefined) {
+    throw new Error(`cannot build setup options without recipe ${recipeId}`);
+  }
+
   return {
+    mode: active === undefined ? "first-run" : "reopen",
+    choices,
     recipes,
-    recipe: firstRunRecipe(recipes.map((recipe) => recipe.id)),
     omniboxRegions: SUPPORT.omnibox.regions,
     tabsRegions: SUPPORT.tabs.regions,
-    densityAvailable: !cssExists,
-    searchUrl: DEFAULT_SETTINGS.searchUrl,
+    densityAvailable: active !== undefined || !cssExists,
   };
 }
 
@@ -73,8 +128,7 @@ const tomlString = (value: string): string => JSON.stringify(value).replaceAll("
 const TOML_HEADER =
   "# Written by the Kvist setup wizard. Edit it freely; Kvist reloads it on save.";
 
-const CSS_HEADER =
-  "/* Written by the Kvist setup wizard. Kvist never writes this file again; it is yours. */";
+const CSS_HEADER = "/* Written by Kvist. Later settings saves replace only their managed block. */";
 
 /**
  * config.toml says only what differs from the chosen recipe. Anything it
@@ -111,4 +165,61 @@ export function renderSetup(
       : `${CSS_HEADER}\n:root {\n  --kv-density: ${scale};\n}\n`;
 
   return { toml: `${[...top, ...tables].join("\n")}\n`, css };
+}
+
+/** Patches only fields the reopened wizard changed, keeping every other config byte. */
+export function editSetup(
+  source: SetupSource,
+  choices: SetupChoices,
+  previous: SetupChoices,
+  recipe: RecipeOption,
+): Result.Result<SetupFiles, string> {
+  const edits: TomlEdit[] = [];
+  const recipeChanged = choices.recipe !== previous.recipe;
+
+  const region = (path: "omnibox" | "tabs", field: SetupChoices["omnibox"]) =>
+    field === recipe[path] ? undefined : field;
+
+  if (recipeChanged) edits.push({ key: "recipe", value: choices.recipe });
+
+  if (choices.searchUrl !== previous.searchUrl) {
+    edits.push({
+      key: "search",
+      value: choices.searchUrl === DEFAULT_SETTINGS.searchUrl ? undefined : choices.searchUrl,
+    });
+  }
+
+  if (choices.inputMode !== previous.inputMode) {
+    edits.push({
+      table: "input",
+      key: "mode",
+      value: choices.inputMode === recipe.inputMode ? undefined : choices.inputMode,
+    });
+  }
+
+  if (recipeChanged || choices.omnibox !== previous.omnibox) {
+    edits.push({
+      table: "layout.omnibox",
+      key: "region",
+      value: region("omnibox", choices.omnibox),
+    });
+  }
+
+  if (recipeChanged || choices.tabs !== previous.tabs) {
+    edits.push({ table: "layout.tabs", key: "region", value: region("tabs", choices.tabs) });
+  }
+
+  const toml = withTomlEdits(source.toml, edits);
+
+  if (Result.isFailure(toml)) return Result.fail(toml.failure);
+
+  if (choices.density === previous.density)
+    return Result.succeed({ toml: toml.success, css: undefined });
+
+  const css = withThemeOverrides(source.css, {
+    ...readThemeOverrides(source.css),
+    "--kv-density": String(DENSITY_SCALE[choices.density]),
+  });
+
+  return Result.map(css, (text) => ({ toml: toml.success, css: text }));
 }

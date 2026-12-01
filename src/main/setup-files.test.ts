@@ -1,10 +1,13 @@
+import { Result } from "effect";
 import { describe, expect, test } from "vite-plus/test";
-import { DEFAULT_SETTINGS } from "../shared/config";
+import { DEFAULT_CONFIG, DEFAULT_SETTINGS } from "../shared/config";
 import { DENSITIES, SEARCH_ENGINES, type SetupChoices } from "../shared/setup";
 import { parseRecipe } from "./recipes";
 import { parseSettings, readRecipeName } from "./settings";
 import {
+  activeSetupChoices,
   choicesProblem,
+  editSetup,
   firstRunRecipe,
   recipeOption,
   renderSetup,
@@ -73,6 +76,29 @@ describe("firstRunRecipe", () => {
   test("is modern once it exists, and tui until then", () => {
     expect(firstRunRecipe(["tui"])).toBe("tui");
     expect(firstRunRecipe(["modern", "tui"])).toBe("modern");
+  });
+});
+
+describe("activeSetupChoices", () => {
+  test("prefills density from the active user or recipe CSS", () => {
+    const compact = {
+      ...DEFAULT_CONFIG,
+      css: ":root { --kv-density: 0.85; }",
+      recipe: { ...DEFAULT_CONFIG.recipe, css: ":root { --kv-density: 1.2; }" },
+    };
+
+    expect(activeSetupChoices(compact).density).toBe("compact");
+  });
+});
+
+describe("setupOptions", () => {
+  test("uses active choices when the wizard is reopened", () => {
+    const active = { ...defaultsFor("test"), density: "comfortable" as const };
+    const reopened = setupOptions(options.recipes, true, active);
+
+    expect(reopened.mode).toBe("reopen");
+    expect(reopened.choices).toEqual(active);
+    expect(reopened.densityAvailable).toBe(true);
   });
 });
 
@@ -147,6 +173,51 @@ describe("renderSetup", () => {
 
     expect(renderSetup(compact, optionFor("tui"), false).css).toContain("--kv-density: 0.85;");
     expect(renderSetup(compact, optionFor("tui"), true).css).toBeUndefined();
+  });
+});
+
+describe("editSetup", () => {
+  test("changes only wizard fields and leaves custom presets and unrelated config alone", () => {
+    const previous = defaultsFor("tui");
+
+    const source = {
+      toml: "# mine\nrecipe = 'tui'\nadblock = false\n[input]\nmode = 'mine'\n[layout.tabs]\nregion = 'top'\nsize = '30ch'\n",
+      css: "/* mine */\n",
+    };
+
+    const changed = editSetup(
+      source,
+      { ...previous, tabs: "left", density: "compact" },
+      previous,
+      optionFor("tui"),
+    );
+
+    expect(Result.getOrThrow(changed).toml).toBe(
+      "# mine\nrecipe = 'tui'\nadblock = false\n[input]\nmode = 'mine'\n[layout.tabs]\nregion = \"left\"\nsize = '30ch'\n",
+    );
+    expect(Result.getOrThrow(changed).css).toContain("--kv-density: 0.85;");
+  });
+
+  test("a recipe change with the same engine keeps a custom preset", () => {
+    const previous = defaultsFor("tui");
+    const recipe = { ...optionFor("test"), inputMode: "vim" as const };
+
+    const changed = editSetup(
+      {
+        toml: "recipe = 'tui'\n[input]\nmode = 'mine'\n[layout.tabs]\nregion = 'right'\nsize = '30ch'\n",
+        css: "",
+      },
+      { ...previous, recipe: "test", inputMode: "vim", tabs: "left" },
+      previous,
+      recipe,
+    );
+
+    const toml = Result.getOrThrow(changed).toml;
+
+    expect(toml).toContain('recipe = "test"');
+    expect(toml).toContain("mode = 'mine'");
+    expect(toml).not.toContain("region =");
+    expect(toml).toContain("size = '30ch'");
   });
 });
 
