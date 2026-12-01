@@ -1,0 +1,24 @@
+format = 1
+name = "Neobrutalism"
+description = "Loud and flat: thick ink borders, hard shadows, the URL bar at the bottom."
+
+[input]
+mode = "standard"
+
+[layout.tabs]
+region = "top"
+
+[layout.omnibox]
+region = "bottom"
+
+[layout.bookmarks]
+region = "bottom"
+
+[layout.downloads]
+region = "bottom"
+
+[layout.status]
+region = "bottom"
+
+[layout.find]
+region = "bottom"

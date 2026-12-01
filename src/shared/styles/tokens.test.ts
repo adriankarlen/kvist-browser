@@ -104,6 +104,7 @@ const declared = (path: string): Map<string, string> =>
 
 const TUI = `${RECIPES}tui.css`;
 const MODERN = `${RECIPES}modern.css`;
+const NEOBRUTALISM = `${RECIPES}neobrutalism.css`;
 
 /** The tokens.css declarations with the recipe's laid over them. */
 const effective = (recipe: string): Record<string, string> =>
@@ -117,7 +118,11 @@ test("the modern recipe resolves to the look it was reviewed with", () => {
   expect(effective(MODERN)).toMatchSnapshot();
 });
 
-test.each([TUI, MODERN])("%s picks a value for every palette role", (recipe) => {
+test("the neobrutalism recipe resolves to the look it was reviewed with", () => {
+  expect(effective(NEOBRUTALISM)).toMatchSnapshot();
+});
+
+test.each([TUI, MODERN, NEOBRUTALISM])("%s picks a value for every palette role", (recipe) => {
   const isPalette = (property: string): boolean => property.startsWith("--kv-color-");
   const pinned = new Set(declared(recipe).keys());
 
