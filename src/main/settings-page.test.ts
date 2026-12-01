@@ -1,6 +1,11 @@
 import { expect, test } from "vite-plus/test";
 import { DEFAULT_CONFIG, DEFAULT_SETTINGS } from "../shared/config";
-import { isSameOriginSettingsRequest, renderSettingsFiles } from "./settings-page";
+import {
+  FRAME_ORIGIN_HEADER,
+  isFromSettingsPage,
+  renderSettingsFiles,
+  stampFrameOrigin,
+} from "./settings-page";
 
 test("settings render layout and token changes without losing unrelated config", () => {
   const base = {
@@ -65,37 +70,34 @@ test("settings render layout and token changes without losing unrelated config",
   expect(resized.toml).toContain('size = "40ch"');
 });
 
-test("only same-origin settings requests are accepted", () => {
-  expect(isSameOriginSettingsRequest(new Request("kvist://settings/state"))).toBe(false);
+test("only requests main stamped as the settings page are accepted", () => {
+  const stamped = (origin: string | undefined) =>
+    new Request("kvist://settings/save", {
+      method: "POST",
+      headers: stampFrameOrigin({}, origin),
+    });
+
+  expect(isFromSettingsPage(stamped("kvist://settings"))).toBe(true);
+  expect(isFromSettingsPage(stamped("https://example.com"))).toBe(false);
+  expect(isFromSettingsPage(stamped("null"))).toBe(false);
+  expect(isFromSettingsPage(stamped(undefined))).toBe(false);
+  // Electron forwards none of these, so none may count as proof.
   expect(
-    isSameOriginSettingsRequest(
-      new Request("kvist://settings/state", { headers: { origin: "null" } }),
-    ),
-  ).toBe(false);
-  expect(
-    isSameOriginSettingsRequest(
-      new Request("kvist://settings/state", { referrer: "kvist://settings/" }),
-    ),
-  ).toBe(false);
-  expect(
-    isSameOriginSettingsRequest(
-      new Request("kvist://settings/state", { headers: { "sec-fetch-site": "same-origin" } }),
-    ),
-  ).toBe(true);
-  expect(
-    isSameOriginSettingsRequest(
-      new Request("kvist://settings/preview", {
-        method: "POST",
-        headers: { origin: "kvist://settings" },
-      }),
-    ),
-  ).toBe(true);
-  expect(
-    isSameOriginSettingsRequest(
-      new Request("kvist://settings/save", {
-        method: "POST",
-        headers: { origin: "https://example.com" },
+    isFromSettingsPage(
+      new Request("kvist://settings/state", {
+        headers: { origin: "kvist://settings", "sec-fetch-site": "same-origin" },
+        referrer: "kvist://settings/",
       }),
     ),
   ).toBe(false);
+});
+
+test("a page cannot forge the frame stamp", () => {
+  const forged = { "X-Kvist-Frame-Origin": "kvist://settings", accept: "*/*" };
+
+  expect(stampFrameOrigin(forged, "https://example.com")).toEqual({
+    accept: "*/*",
+    [FRAME_ORIGIN_HEADER]: "https://example.com",
+  });
+  expect(stampFrameOrigin(forged, undefined)).toEqual({ accept: "*/*" });
 });

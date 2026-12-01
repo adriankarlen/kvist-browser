@@ -1,5 +1,5 @@
 import { extname, join, normalize, sep } from "node:path";
-import { app, protocol } from "electron";
+import { app, protocol, session } from "electron";
 import { readText } from "./platform";
 import {
   DEFAULT_SETTINGS,
@@ -9,7 +9,7 @@ import {
 } from "../shared/config";
 import { LAYER_ORDER, themeCss } from "../shared/theme-css";
 import { resolveUrl } from "../shared/url";
-import { handleSettingsRequest } from "./settings-page";
+import { handleSettingsRequest, stampSettingsRequests } from "./settings-page";
 
 /** Config-driven data for the newtab page, served as config.json. */
 export interface NewtabConfig {
@@ -110,6 +110,7 @@ function isLocalPage(hostname: string): hostname is LocalPage {
 
 /** Must be called after app.whenReady(). */
 export function registerKvistProtocol(): void {
+  stampSettingsRequests(session.defaultSession);
   protocol.handle("kvist", async (request) => {
     const url = new URL(request.url);
 

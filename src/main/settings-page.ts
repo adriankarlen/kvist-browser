@@ -1,3 +1,4 @@
+import type { Session, WebFrameMain } from "electron";
 import { Effect, Result, Schema } from "effect";
 import type { UserConfig } from "../shared/config";
 import { DENSITY_SCALE } from "../shared/setup";
@@ -355,16 +356,45 @@ async function revert(request: SettingsRevertRequest): Promise<SettingsSnapshot>
   return { ...result, revision: request.revision };
 }
 
-export function isSameOriginSettingsRequest(request: Request): boolean {
-  return (
-    request.headers.get("sec-fetch-site") === "same-origin" ||
-    request.headers.get("origin") === SETTINGS_ORIGIN
+/**
+ * Electron hands `protocol.handle` no Origin, Referer or Sec-Fetch-Site, and
+ * any website can reach the endpoints with no preflight. So main names the
+ * requesting frame itself, overwriting whatever the page sent.
+ */
+export const FRAME_ORIGIN_HEADER = "x-kvist-frame-origin";
+
+export function stampFrameOrigin(
+  headers: Readonly<Record<string, string>>,
+  origin: string | undefined,
+): Record<string, string> {
+  const stamped = Object.fromEntries(
+    Object.entries(headers).filter(([name]) => name.toLowerCase() !== FRAME_ORIGIN_HEADER),
+  );
+
+  return origin === undefined ? stamped : { ...stamped, [FRAME_ORIGIN_HEADER]: origin };
+}
+
+const originOf = (frame: WebFrameMain | null | undefined): string | undefined => {
+  try {
+    return frame?.origin;
+  } catch {
+    // A frame disposed mid-request throws on access; unnamed means refused.
+    return undefined;
+  }
+};
+
+export function stampSettingsRequests(session: Session): void {
+  session.webRequest.onBeforeSendHeaders({ urls: [`${SETTINGS_ORIGIN}/*`] }, (details, callback) =>
+    callback({ requestHeaders: stampFrameOrigin(details.requestHeaders, originOf(details.frame)) }),
   );
 }
 
+export const isFromSettingsPage = (request: Request): boolean =>
+  request.headers.get(FRAME_ORIGIN_HEADER) === SETTINGS_ORIGIN;
+
 export async function handleSettingsRequest(request: Request): Promise<Response> {
   try {
-    if (!isSameOriginSettingsRequest(request)) return json({ error: "cross-origin request" }, 403);
+    if (!isFromSettingsPage(request)) return json({ error: "cross-origin request" }, 403);
 
     const path = new URL(request.url).pathname;
 
