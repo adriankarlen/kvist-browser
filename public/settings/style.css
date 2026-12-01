@@ -133,7 +133,8 @@
       color var(--kv-motion-duration),
       background-color var(--kv-motion-duration),
       border-color var(--kv-motion-duration),
-      box-shadow var(--kv-motion-duration);
+      box-shadow var(--kv-motion-duration),
+      transform var(--kv-motion-duration);
   }
 
   .kv-settings input:not([type="checkbox"]),
@@ -154,13 +155,31 @@
   }
 
   .kv-settings__button {
+    position: relative;
     padding: var(--kv-settings-button-padding);
+    border: var(--kv-settings-button-border);
     border-radius: var(--kv-settings-button-radius);
+    box-shadow: var(--kv-settings-button-shadow);
     color: var(--kv-settings-button-fg);
   }
 
   .kv-settings__button:hover:not(:disabled) {
     color: var(--kv-settings-button-hover-fg);
+    box-shadow: var(--kv-settings-button-hover-shadow);
+    transform: var(--kv-lift-transform);
+  }
+
+  .kv-settings__button:active:not(:disabled) {
+    box-shadow: var(--kv-settings-button-active-shadow);
+    transform: var(--kv-sink-transform);
+  }
+
+  /* Keeps the pointer while the control moves away from under it. */
+  .kv-settings__button:hover::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--kv-pointer-slop));
+    z-index: -1;
   }
 
   .kv-settings__button:focus-visible {
@@ -171,13 +190,13 @@
   .kv-settings__button.is-primary {
     color: var(--kv-settings-primary-fg);
     background: var(--kv-settings-primary-bg);
-    border-color: var(--kv-settings-primary-bg);
+    border-color: var(--kv-settings-primary-border-color);
   }
 
   .kv-settings__button.is-primary:hover:not(:disabled) {
     color: var(--kv-settings-primary-fg);
     background: var(--kv-settings-primary-hover-bg);
-    border-color: var(--kv-settings-primary-hover-bg);
+    border-color: var(--kv-settings-primary-hover-border-color);
   }
 
   .kv-settings__button:disabled {

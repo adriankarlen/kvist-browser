@@ -23,6 +23,7 @@
   }
 
   .kv-tab {
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--kv-gap);
@@ -31,17 +32,33 @@
     padding: var(--kv-tab-padding);
     color: var(--kv-tab-fg);
     background: var(--kv-tab-bg);
+    border: var(--kv-tab-border);
     border-radius: var(--kv-tab-radius);
     box-shadow: var(--kv-tab-shadow);
     font-weight: var(--kv-tab-weight);
     transition:
       background-color var(--kv-motion-duration),
       color var(--kv-motion-duration),
-      box-shadow var(--kv-motion-duration);
+      box-shadow var(--kv-motion-duration),
+      transform var(--kv-motion-duration);
   }
 
   .kv-tab:hover {
     background: var(--kv-tab-hover-bg);
+  }
+
+  /* The active tab is already the raised one, so only the others lift. */
+  .kv-tab:not(.is-active):hover {
+    box-shadow: var(--kv-tab-hover-shadow);
+    transform: var(--kv-lift-transform);
+  }
+
+  /* Keeps the pointer while the control moves away from under it. */
+  .kv-tab:hover::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--kv-pointer-slop));
+    z-index: -1;
   }
 
   .kv-tabstrip.is-horizontal .kv-tab {
@@ -55,6 +72,7 @@
   .kv-tab.is-active {
     color: var(--kv-tab-active-fg);
     background: var(--kv-tab-active-bg);
+    border: var(--kv-tab-active-border);
     box-shadow: var(--kv-tab-active-shadow);
     font-weight: var(--kv-tab-active-weight);
   }
@@ -112,17 +130,37 @@
   .kv-tabstrip__new:hover {
     color: var(--kv-tab-hover-fg);
     background: var(--kv-control-button-hover-bg);
+    box-shadow: var(--kv-control-button-hover-shadow);
+    transform: var(--kv-lift-transform);
+  }
+
+  .kv-tabstrip__new:active {
+    box-shadow: var(--kv-control-button-active-shadow);
+    transform: var(--kv-sink-transform);
+  }
+
+  /* Keeps the pointer while the control moves away from under it. */
+  .kv-tabstrip__new:hover::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--kv-pointer-slop));
+    z-index: -1;
   }
 
   .kv-tabstrip__new {
+    position: relative;
     display: flex;
     color: var(--kv-tab-fg);
     align-items: center;
     justify-content: center;
+    border: var(--kv-control-button-border);
     border-radius: var(--kv-control-button-radius);
+    box-shadow: var(--kv-control-button-shadow);
     transition:
       background-color var(--kv-motion-duration),
-      color var(--kv-motion-duration);
+      color var(--kv-motion-duration),
+      box-shadow var(--kv-motion-duration),
+      transform var(--kv-motion-duration);
   }
 
   .kv-tabstrip.is-horizontal .kv-tabstrip__new {
