@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vite-plus/test";
 import type { Rect } from "../shared/schema/browser";
 import type { CompletionOverlayState } from "../shared/schema/completion";
+import { NO_REACH } from "../shared/completion/shadow-reach";
 import { CompletionOverlay } from "./completion-overlay";
 import type { OverlayLease } from "./overlay-host";
 
@@ -155,7 +156,7 @@ test("the first completion builds the view once, and later ones reuse it", () =>
 
   overlay.show(state("a"));
   view.finishLoad();
-  overlay.setHeight(60);
+  overlay.setMeasure(60, NO_REACH);
   overlay.hide();
   overlay.show(state("b"));
 
@@ -183,7 +184,7 @@ test("an unmeasured list is shown at every pixel it could use, so it can lay out
   expect(view.visible()).toBe(true);
   expect(view.bounds()).toEqual({ x: 20, y: 70, width: 960, height: 730 });
 
-  overlay.setHeight(60);
+  overlay.setMeasure(60, NO_REACH);
 
   expect(view.bounds()).toEqual({ x: 20, y: 70, width: 960, height: 60 });
 });
@@ -195,15 +196,15 @@ test.each(["before", "after"])(
 
     overlay.show(state("a"));
 
-    if (timing === "before") overlay.setHeight(0);
+    if (timing === "before") overlay.setMeasure(0, NO_REACH);
     view.finishLoad();
 
-    if (timing === "after") overlay.setHeight(0);
+    if (timing === "after") overlay.setMeasure(0, NO_REACH);
 
     expect(view.visible()).toBe(true);
     expect(view.bounds()).toEqual({ x: 20, y: 70, width: 960, height: 730 });
 
-    overlay.setHeight(60);
+    overlay.setMeasure(60, NO_REACH);
 
     expect(view.bounds()).toEqual({ x: 20, y: 70, width: 960, height: 60 });
   },
@@ -226,7 +227,7 @@ test("a height reported while the list is still pending is not thrown away", () 
 
   overlay.show(state("a"));
   view.finishLoad();
-  overlay.setHeight(60);
+  overlay.setMeasure(60, NO_REACH);
   overlay.hide();
   overlay.show(state("b"));
 
@@ -239,9 +240,9 @@ test("a zero-height report after hiding preserves the last measured height", () 
 
   overlay.show(state("a"));
   view.finishLoad();
-  overlay.setHeight(60);
+  overlay.setMeasure(60, NO_REACH);
   overlay.hide();
-  overlay.setHeight(0);
+  overlay.setMeasure(0, NO_REACH);
   overlay.show(state("b"));
 
   expect(view.bounds()).toEqual({ x: 20, y: 70, width: 960, height: 60 });
@@ -252,10 +253,10 @@ test("a delayed zero-height report after reopening preserves the last measured h
 
   overlay.show(state("a"));
   view.finishLoad();
-  overlay.setHeight(60);
+  overlay.setMeasure(60, NO_REACH);
   overlay.hide();
   overlay.show(state("b"));
-  overlay.setHeight(0);
+  overlay.setMeasure(0, NO_REACH);
 
   expect(view.visible()).toBe(true);
   expect(view.bounds()).toEqual({ x: 20, y: 70, width: 960, height: 60 });
@@ -264,7 +265,7 @@ test("a delayed zero-height report after reopening preserves the last measured h
 test("the first positive height is accepted while the overlay is hidden", () => {
   const { overlay, view } = setup();
 
-  overlay.setHeight(60);
+  overlay.setMeasure(60, NO_REACH);
   overlay.show(state("a"));
   view.finishLoad();
 
@@ -276,7 +277,7 @@ test("hiding takes the view off screen and leaves it nothing to cover", () => {
 
   overlay.show(state("a"));
   view.finishLoad();
-  overlay.setHeight(60);
+  overlay.setMeasure(60, NO_REACH);
   overlay.hide();
 
   expect(view.visible()).toBe(false);
@@ -310,10 +311,40 @@ test("a new height re-places a list that is already up", () => {
 
   overlay.show(state("a", "b"));
   view.finishLoad();
-  overlay.setHeight(60);
-  overlay.setHeight(120);
+  overlay.setMeasure(60, NO_REACH);
+  overlay.setMeasure(120, NO_REACH);
 
   expect(view.bounds()).toEqual({ x: 20, y: 70, width: 960, height: 120 });
+});
+
+test("a shadow grows the view on every side but the input's, and moves the list inside it", () => {
+  const { overlay, view } = setup();
+
+  overlay.show(state("a"));
+  view.finishLoad();
+  overlay.setMeasure(60, { top: 4, right: 4, bottom: 4, left: 4 });
+
+  expect(view.bounds()).toEqual({ x: 16, y: 70, width: 968, height: 64 });
+  expect(view.payloads("kvist:completion-inset").at(-1)).toEqual({
+    left: 4,
+    width: 960,
+    edge: "top",
+    offset: 0,
+  });
+});
+
+test("a zero-height report keeps the last shadow, so a reopened list has room for it", () => {
+  const { overlay, view } = setup();
+  const reach = { top: 4, right: 4, bottom: 4, left: 4 };
+
+  overlay.show(state("a"));
+  view.finishLoad();
+  overlay.setMeasure(60, reach);
+  overlay.hide();
+  overlay.setMeasure(0, NO_REACH);
+  overlay.show(state("b"));
+
+  expect(view.bounds()).toEqual({ x: 16, y: 70, width: 968, height: 64 });
 });
 
 test("the user's stylesheet reaches the overlay as soon as it can take it", () => {
@@ -357,7 +388,7 @@ test("releasing hands the view back and forgets the list it was showing", () => 
 
   overlay.show(state("a"));
   view.finishLoad();
-  overlay.setHeight(60);
+  overlay.setMeasure(60, NO_REACH);
   overlay.release();
 
   expect(view.lease.release).toHaveBeenCalledTimes(1);

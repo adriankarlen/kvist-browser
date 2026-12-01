@@ -15,10 +15,23 @@ test("the list mirrors what the chrome sent, and null hides it", () => {
   expect(update(Msg.cases.CompletionChanged.make({ state: null }), shown).model.state).toBeNull();
 });
 
-test("a zero height keeps the last measured one", () => {
-  const measured = update(Msg.cases.CompletionHeightMeasured.make({ height: 60 }), init).model;
+const reach = { top: 0, right: 4, bottom: 4, left: 0 };
 
-  expect(
-    update(Msg.cases.CompletionHeightMeasured.make({ height: 0 }), measured).model.height,
-  ).toBe(60);
+test("a measure keeps the height and the shadow's reach", () => {
+  const measured = update(Msg.cases.CompletionMeasured.make({ height: 60, reach }), init).model;
+
+  expect(measured.height).toBe(60);
+  expect(measured.reach).toEqual(reach);
+});
+
+test("a zero height keeps the last measure, shadow and all", () => {
+  const measured = update(Msg.cases.CompletionMeasured.make({ height: 60, reach }), init).model;
+
+  const hidden = update(
+    Msg.cases.CompletionMeasured.make({ height: 0, reach: init.reach }),
+    measured,
+  ).model;
+
+  expect(hidden.height).toBe(60);
+  expect(hidden.reach).toEqual(reach);
 });

@@ -1,6 +1,11 @@
 import { Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
-import { CompletionCandidate, CompletionInset, CompletionOverlayState } from "../schema/completion";
+import {
+  CompletionCandidate,
+  CompletionInset,
+  CompletionOverlayState,
+  CompletionReach,
+} from "../schema/completion";
 
 /** What main tells the completion overlay: a list's worth, and no more. */
 export const OverlayEvent = Schema.TaggedUnion({
@@ -14,10 +19,12 @@ export const OverlayEvent = Schema.TaggedUnion({
 export type OverlayEvent = typeof OverlayEvent.Type;
 
 export const OverlayIntent = Schema.TaggedUnion({
-  /** How tall the list rendered. Only the overlay knows its row heights. */
-  CompletionMeasured: { height: Schema.Finite },
+  /** How tall the list rendered, and how far its shadow reaches. Only the overlay knows its styles. */
+  CompletionMeasured: { height: Schema.Finite, reach: CompletionReach },
   /** The candidate itself, not its index: the click blurs the input and may clear its list first. */
   CompletionClicked: { candidate: CompletionCandidate },
+  /** A press beside the list, in the room kept for its shadow. It took focus from the chrome. */
+  CompletionMarginPressed: {},
 });
 
 export type OverlayIntent = typeof OverlayIntent.Type;

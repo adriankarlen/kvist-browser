@@ -1,7 +1,7 @@
 /*
  * Layer order for the overlay, like the chrome's: user CSS is unlayered,
- * so the dropdown stays retheme-able. The view is sized to the list;
- * rounded corners show the page through the transparent document.
+ * so the dropdown stays retheme-able. The view holds the list and its
+ * shadow; the transparent document shows the page around them.
  */
 @layer kvist.reset, kvist.tokens, kvist.recipe, kvist.components;
 

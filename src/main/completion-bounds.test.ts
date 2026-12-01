@@ -1,4 +1,5 @@
-import { expect, test } from "vite-plus/test";
+import { describe, expect, test } from "vite-plus/test";
+import { NO_REACH } from "../shared/completion/shadow-reach";
 import type { Rect } from "../shared/schema/browser";
 import { placeCompletion } from "./completion-bounds";
 
@@ -115,4 +116,82 @@ test("a list that would run off the right edge slides back inside it", () => {
 
 test("an empty list takes no space", () => {
   expect(placeCompletion(omnibox, 0, "down", content).bounds.height).toBe(0);
+});
+
+describe("room for the list's shadow", () => {
+  const hard = { top: 0, right: 4, bottom: 4, left: 0 };
+  const soft = { top: 12, right: 16, bottom: 20, left: 16 };
+
+  test("no reach places the list exactly as before", () => {
+    expect(placeCompletion(omnibox, 200, "down", content, NO_REACH)).toEqual(
+      placeCompletion(omnibox, 200, "down", content),
+    );
+  });
+
+  test("a list growing down gains room right, left and below, never above", () => {
+    expect(placeCompletion(omnibox, 200, "down", content, soft)).toEqual({
+      bounds: { x: 4, y: 70, width: 992, height: 220 },
+      inset: { left: 16, width: 960, edge: "top", offset: 0 },
+    });
+  });
+
+  test("a list growing up gains room above, never below", () => {
+    expect(placeCompletion(commandLine, 200, "up", content, soft)).toEqual({
+      bounds: { x: 4, y: 528, width: 992, height: 212 },
+      inset: { left: 16, width: 960, edge: "bottom", offset: 0 },
+    });
+  });
+
+  test("a hard offset shadow takes only the sides it falls on", () => {
+    expect(placeCompletion(commandLine, 200, "up", content, hard)).toEqual({
+      bounds: { x: 20, y: 540, width: 964, height: 200 },
+      inset: { left: 0, width: 960, edge: "bottom", offset: 0 },
+    });
+  });
+
+  test("the shadow is cut at the window, and the list keeps its place", () => {
+    const flush: Rect = { x: 0, y: 40, width: 1000, height: 30 };
+    const { bounds, inset } = placeCompletion(flush, 200, "down", content, soft);
+
+    expect(bounds).toEqual({ x: 0, y: 70, width: 1000, height: 220 });
+    expect(inset.left).toBe(0);
+  });
+
+  test("the list is fitted first, and the shadow gets what room is left", () => {
+    const { bounds } = placeCompletion(omnibox, 720, "down", content, soft);
+
+    expect(bounds.height).toBe(730);
+  });
+
+  test("an upward list near the top keeps its place, and the shadow takes what is left", () => {
+    const high: Rect = { x: 20, y: 110, width: 960, height: 30 };
+    const { bounds, inset } = placeCompletion(high, 100, "up", content, soft);
+
+    expect(bounds.y).toBe(0);
+    expect(bounds.y + bounds.height - inset.offset).toBe(110);
+  });
+
+  test("a reach from the overlay is not trusted: negative is none, and far is cut", () => {
+    expect(
+      placeCompletion(omnibox, 200, "down", content, { top: 0, right: -8, bottom: -8, left: -8 }),
+    ).toEqual(placeCompletion(omnibox, 200, "down", content));
+    expect(
+      placeCompletion(omnibox, 200, "down", content, { top: 0, right: 0, bottom: 500, left: 0 })
+        .bounds.height,
+    ).toBe(264);
+  });
+
+  test("an empty list takes no space, shadow or not", () => {
+    expect(placeCompletion(omnibox, 0, "down", content, soft).bounds.height).toBe(0);
+  });
+
+  test("a fractional anchor keeps its exact edges with a shadow around it", () => {
+    const fractional: Rect = { x: 234.396, y: 740.75, width: 600.5, height: 26.5 };
+    const { bounds, inset } = placeCompletion(fractional, 79.4, "up", content, soft);
+
+    expect(bounds.x + inset.left).toBeCloseTo(fractional.x, 10);
+    expect(bounds.y + bounds.height - inset.offset).toBeCloseTo(fractional.y, 10);
+    expect(bounds.x + bounds.width).toBeGreaterThanOrEqual(fractional.x + fractional.width + 16);
+    expect(bounds.y).toBeLessThanOrEqual(fractional.y - 79.4 - 12);
+  });
 });
