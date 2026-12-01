@@ -131,6 +131,11 @@ transparent space on the far side, and never pulls the list off its input.
 An upward list is also drawn mirrored (`is-up`), with the first match nearest
 the input, and `handleCompletionKey` flips the arrows to match.
 
+The overlay also reports how far the list's `box-shadow` reaches
+(`shadowReach`), and the view grows by it on every side but the input's. A
+view over the input would take the input's clicks. A new shadow resizes
+nothing, so the overlay counts rethemes and measures again after each one.
+
 Both measurements travel unrounded, and that is load-bearing. A view's
 bounds are whole device-independent pixels, but the omnibox is not — the
 chrome measures its padding in `ch`, so the panel lands on fractions like

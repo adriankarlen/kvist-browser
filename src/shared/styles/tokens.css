@@ -446,7 +446,6 @@
     --kv-completion-border: var(--kv-border-width) var(--kv-border-style)
       var(--kv-completion-border-color);
     --kv-completion-radius: var(--kv-radius);
-    /* None: the list's view is sized to the list, so a shadow would be clipped. */
     --kv-completion-shadow: none;
     --kv-completion-item-radius: var(--kv-radius-control);
     --kv-completion-row-gap: 0;

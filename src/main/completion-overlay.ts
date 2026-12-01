@@ -1,5 +1,6 @@
 import type { Rect } from "../shared/schema/browser";
-import type { CompletionOverlayState } from "../shared/schema/completion";
+import { NO_REACH } from "../shared/completion/shadow-reach";
+import type { CompletionOverlayState, CompletionReach } from "../shared/schema/completion";
 import type { OverlaySenders } from "./links";
 import { type ContentSize, placeCompletion } from "./completion-bounds";
 import type { OverlayLease } from "./overlay-host";
@@ -31,6 +32,7 @@ export class CompletionOverlay {
    * Preserve fractions to keep borders aligned.
    */
   #height: number | null = null;
+  #reach: CompletionReach = NO_REACH;
 
   constructor(
     open: () => OverlayLease,
@@ -76,11 +78,12 @@ export class CompletionOverlay {
     this.#lease.host.setBounds(HIDDEN);
   }
 
-  setHeight(height: number): void {
+  setMeasure(height: number, reach: CompletionReach): void {
     // An empty slot reports zero before rows arrive, including after reopening.
     // Hiding on that report would stall the observer needed to measure the rows.
     if (height === 0) return;
     this.#height = height;
+    this.#reach = reach;
     this.#place();
   }
 
@@ -153,6 +156,7 @@ export class CompletionOverlay {
       height,
       this.#state.grow,
       this.#contentSize(),
+      this.#reach,
     );
 
     this.#lease.host.setBounds(placed.bounds);

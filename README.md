@@ -559,8 +559,8 @@ scheme.
 | Motion          | `--kv-motion-duration`, `--kv-lift-transform`, `--kv-sink-transform`                                          |
 
 Shadows next to the page only show inside `--kv-chrome-inset`, because the
-page is drawn above the chrome. The completion list does not show a shadow
-yet.
+page is drawn above the chrome. The completion list has room for its shadow
+(`--kv-completion-shadow`) on every side but the one that meets its input.
 
 The page's corners follow `--kv-content-radius`, less the frame's border and
 padding, so a rounded frame gets a rounded page. A page in full screen is

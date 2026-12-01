@@ -360,8 +360,8 @@ export function createWindow(saved: SessionState | null): void {
   const completionFiber = runtime.runFork(
     project(
       (model) => model.completion,
-      ({ state, height }) => {
-        if (height !== null) completion.setHeight(height);
+      ({ state, height, reach }) => {
+        if (height !== null) completion.setMeasure(height, reach);
 
         if (state === null) completion.hide();
         else completion.show(state);
@@ -806,9 +806,9 @@ export function createWindow(saved: SessionState | null): void {
             Dispatch: (message) =>
               Effect.sync(() =>
                 OverlayIntent.match(message, {
-                  CompletionMeasured: ({ height }) =>
+                  CompletionMeasured: ({ height, reach }) =>
                     mainStore().dispatch(
-                      CompletionMsg.cases.CompletionHeightMeasured.make({ height }),
+                      CompletionMsg.cases.CompletionMeasured.make({ height, reach }),
                     ),
                   CompletionClicked: ({ candidate }) => {
                     chrome.completionAccept(candidate);
@@ -816,6 +816,9 @@ export function createWindow(saved: SessionState | null): void {
                     // Without this the keyboard is stranded there.
                     win.webContents.focus();
                   },
+                  // The press landed in the shadow's room, beside the list. It
+                  // took focus like a row click does, so it gives it back too.
+                  CompletionMarginPressed: () => win.webContents.focus(),
                 }),
               ),
           }),

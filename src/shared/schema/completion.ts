@@ -61,3 +61,16 @@ export const CompletionInset = Schema.Struct({
 });
 
 export type CompletionInset = typeof CompletionInset.Type;
+
+/**
+ * How far the list's shadow paints past its border box on each side, in CSS
+ * pixels. Main grows the view by it, so the shadow is not clipped.
+ */
+export const CompletionReach = Schema.Struct({
+  top: Schema.Finite,
+  right: Schema.Finite,
+  bottom: Schema.Finite,
+  left: Schema.Finite,
+});
+
+export type CompletionReach = typeof CompletionReach.Type;

@@ -42,3 +42,30 @@ test("a click reports the candidate itself, and a retheme is injected", () => {
       .cmds,
   ).toEqual([Cmd.cases.InjectCss.make({ css: "x" })]);
 });
+
+test("a measure carries the shadow's reach to main", () => {
+  const reach = { top: 0, right: 4, bottom: 4, left: 0 };
+
+  expect(
+    program.update(Msg.cases.ListMeasured.make({ height: 60, reach }), program.init.model).cmds,
+  ).toEqual([
+    Cmd.cases.SendToMain.make({
+      intent: OverlayIntent.cases.CompletionMeasured.make({ height: 60, reach }),
+    }),
+  ]);
+});
+
+test("a press beside the list is reported, so main can give focus back", () => {
+  expect(program.update(Msg.cases.MarginPressed.make({}), program.init.model).cmds).toEqual([
+    Cmd.cases.SendToMain.make({ intent: OverlayIntent.cases.CompletionMarginPressed.make({}) }),
+  ]);
+});
+
+test("a retheme bumps the theme, so the list measures its new shadow", () => {
+  const { model } = program.update(
+    OverlayEvent.cases.CompletionCssChanged.make({ css: "x" }),
+    program.init.model,
+  );
+
+  expect(model.theme).toBe(program.init.model.theme + 1);
+});
