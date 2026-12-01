@@ -7,19 +7,23 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <main class="kv-settings" aria-labelledby="kv-settings-title">
-      <header class="kv-settings__header">
+    <header class="kv-settings__header">
+      <div class="kv-settings__bar">
         <div>
           <p class="kv-settings__path">kvist://settings</p>
           <h1 id="kv-settings-title">Settings</h1>
         </div>
-        <div class="kv-settings__state" id="save-state" role="status" aria-live="polite"></div>
         <div class="kv-settings__actions">
-          <button id="revert" class="kv-settings__button" type="button">Revert</button>
-          <button id="save" class="kv-settings__button is-primary" type="button">Save</button>
+          <span id="save-state" class="kv-settings__state"></span>
+          <button id="revert" class="kv-settings__button" type="button" disabled>Revert</button>
+          <button id="save" class="kv-settings__button is-primary" type="button" disabled>
+            Save
+          </button>
         </div>
-      </header>
+      </div>
+    </header>
 
+    <main class="kv-settings" aria-labelledby="kv-settings-title">
       <p id="error" class="kv-settings__error" role="alert"></p>
 
       <section class="kv-settings__section" aria-labelledby="setup-title">
@@ -49,6 +53,8 @@
         <div id="key-fields" class="kv-settings__table-wrap"></div>
       </section>
     </main>
+
+    <div id="toast" class="kv-settings__toast" role="status" aria-live="polite"></div>
     <script type="module" src="main.js"></script>
   </body>
 </html>

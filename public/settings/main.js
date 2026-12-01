@@ -8,10 +8,15 @@ const ui = {
   filter: document.getElementById("token-filter"),
   save: document.getElementById("save"),
   revert: document.getElementById("revert"),
+  toast: document.getElementById("toast"),
 };
+
+const TOAST_MS = 2500;
 
 let snapshot;
 let draft;
+let savedDraft;
+let toastTimer;
 let previewTimer;
 let savedRevision = 0;
 let latestPreview = 0;
@@ -51,6 +56,28 @@ async function request(path, body) {
 
 function setError(error) {
   ui.error.textContent = error instanceof Error ? error.message : "";
+}
+
+function setState(text, warning = false) {
+  ui.state.textContent = text;
+  ui.state.classList.toggle("is-warning", warning);
+}
+
+// Every draft field exists from the start, so key order matches the saved copy.
+const isDirty = () => JSON.stringify(draft) !== JSON.stringify(savedDraft);
+
+function showDirty() {
+  const dirty = isDirty();
+  ui.save.disabled = !dirty;
+  ui.revert.disabled = !dirty;
+  setState(dirty ? "Unsaved changes" : "", dirty);
+}
+
+function toast(message) {
+  clearTimeout(toastTimer);
+  ui.toast.textContent = message;
+  ui.toast.classList.add("is-visible");
+  toastTimer = setTimeout(() => ui.toast.classList.remove("is-visible"), TOAST_MS);
 }
 
 function field(label, control) {
@@ -314,15 +341,14 @@ function renderKeys() {
 function render(next) {
   snapshot = next;
   draft = structuredClone(snapshot.draft);
+  savedDraft = structuredClone(snapshot.draft);
   setupTouched.clear();
   savedRevision = snapshot.revision;
   renderSetup();
   renderLayout();
   renderTokens();
   renderKeys();
-  ui.save.disabled = true;
-  ui.revert.disabled = true;
-  ui.state.textContent = "Saved";
+  showDirty();
   setError();
 }
 
@@ -336,7 +362,6 @@ async function preview() {
   clearTimeout(previewTimer);
   const revision = Math.max(savedRevision, latestPreview) + 1;
   latestPreview = revision;
-  ui.state.textContent = "Previewing";
 
   try {
     const next = await request("/preview", { revision, draft });
@@ -344,15 +369,13 @@ async function preview() {
     if (revision < latestPreview) return;
     snapshot = next;
     savedRevision = Math.max(savedRevision, revision);
-    ui.save.disabled = false;
-    ui.revert.disabled = false;
-    ui.state.textContent = "Unsaved changes";
+    showDirty();
     renderKeys();
     refreshStyle(revision);
     setError();
   } catch (error) {
     setError(error);
-    ui.state.textContent = "Preview failed";
+    setState("Preview failed", true);
   }
 }
 
@@ -389,17 +412,18 @@ function lockEditing(locked) {
 
 async function save() {
   clearTimeout(previewTimer);
-  ui.state.textContent = "Saving";
+  setState("Saving…");
   lockEditing(true);
 
   try {
     const next = await request("/save", { revision: latestPreview, draft });
     saveDisabled = null;
     render(next);
+    toast("Settings saved");
   } catch (error) {
     lockEditing(false);
     setError(error);
-    ui.state.textContent = "Save failed";
+    setState("Save failed", true);
   }
 }
 
@@ -408,6 +432,7 @@ async function revert() {
     const next = await request("/revert", { revision: latestPreview });
     render(next);
     refreshStyle(next.revision);
+    toast("Changes reverted");
   } catch (error) {
     setError(error);
   }
@@ -432,5 +457,5 @@ try {
   render(await request("/state", {}));
 } catch (error) {
   setError(error);
-  ui.state.textContent = "Could not load";
+  setState("Could not load", true);
 }

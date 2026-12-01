@@ -16,10 +16,31 @@
   .kv-settings {
     width: min(var(--kv-settings-width), calc(100% - var(--kv-space) * 2));
     margin: 0 auto;
-    padding: calc(var(--kv-space) * var(--kv-density) * 3) 0;
+    padding-bottom: calc(var(--kv-space) * var(--kv-density) * 3);
   }
 
-  .kv-settings__header,
+  /* A scroll-state container styles only its descendants, so the bar is what changes when stuck. */
+  .kv-settings__header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    container-type: scroll-state;
+  }
+
+  .kv-settings__bar {
+    padding: calc(var(--kv-space) * var(--kv-density) * 2)
+      max(var(--kv-space), calc((100% - var(--kv-settings-width)) / 2));
+    background: var(--kv-settings-header-bg);
+    transition: box-shadow var(--kv-motion-duration);
+  }
+
+  @container scroll-state(stuck: top) {
+    .kv-settings__bar {
+      box-shadow: var(--kv-settings-header-stuck-shadow);
+    }
+  }
+
+  .kv-settings__bar,
   .kv-settings__section-head,
   .kv-settings__actions {
     display: flex;
@@ -27,9 +48,9 @@
     gap: var(--kv-gap);
   }
 
-  .kv-settings__header {
+  .kv-settings__bar,
+  .kv-settings__section-head {
     justify-content: space-between;
-    margin-bottom: calc(var(--kv-space) * var(--kv-density) * 2);
   }
 
   .kv-settings__path,
@@ -38,37 +59,34 @@
     color: var(--kv-settings-muted-fg);
   }
 
-  .kv-settings h1,
-  .kv-settings h2,
-  .kv-settings p {
-    margin: 0;
-  }
-
-  .kv-settings h1,
+  .kv-settings__header h1,
   .kv-settings h2 {
     color: var(--kv-settings-heading-fg);
   }
 
-  .kv-settings__state,
-  .kv-settings__error {
-    min-height: 1lh;
+  .kv-settings__state.is-warning {
+    color: var(--kv-settings-state-warning-fg);
+  }
+
+  .kv-settings__error:empty {
+    display: none;
   }
 
   .kv-settings__error {
     color: var(--kv-settings-error-fg);
   }
 
-  .kv-settings__section {
+  .kv-settings__section + .kv-settings__section,
+  .kv-settings__error + .kv-settings__section {
     margin-top: calc(var(--kv-space) * var(--kv-density));
+  }
+
+  .kv-settings__section {
     padding: var(--kv-panel-padding);
     background: var(--kv-settings-section-bg);
     border: var(--kv-settings-section-border);
     border-radius: var(--kv-settings-section-radius);
     box-shadow: var(--kv-settings-section-shadow);
-  }
-
-  .kv-settings__section-head {
-    justify-content: space-between;
   }
 
   .kv-settings__fields,
@@ -104,32 +122,97 @@
     white-space: nowrap;
   }
 
-  .kv-settings input,
+  .kv-settings input:not([type="checkbox"]),
   .kv-settings select,
   .kv-settings__button {
     min-height: var(--kv-control-height);
     color: var(--kv-settings-input-fg);
     background: var(--kv-settings-input-bg);
     border: var(--kv-settings-input-border);
+    transition:
+      color var(--kv-motion-duration),
+      background-color var(--kv-motion-duration),
+      border-color var(--kv-motion-duration),
+      box-shadow var(--kv-motion-duration);
   }
 
-  .kv-settings input:focus,
+  .kv-settings input:not([type="checkbox"]),
+  .kv-settings select {
+    padding: var(--kv-settings-input-padding);
+    border-radius: var(--kv-settings-input-radius);
+  }
+
+  .kv-settings input:not([type="checkbox"]):focus,
   .kv-settings select:focus {
+    outline: none;
     border-color: var(--kv-settings-input-focus-border-color);
+    box-shadow: var(--kv-settings-input-focus-shadow);
+  }
+
+  .kv-settings input[type="checkbox"] {
+    accent-color: var(--kv-settings-checkbox-accent);
   }
 
   .kv-settings__button {
-    padding: 0 1ch;
+    padding: var(--kv-settings-button-padding);
+    border-radius: var(--kv-settings-button-radius);
     color: var(--kv-settings-button-fg);
   }
 
-  .kv-settings__button:hover {
+  .kv-settings__button:hover:not(:disabled) {
     color: var(--kv-settings-button-hover-fg);
+  }
+
+  .kv-settings__button:focus-visible {
+    outline: var(--kv-settings-focus-outline);
+    outline-offset: var(--kv-settings-focus-offset);
   }
 
   .kv-settings__button.is-primary {
     color: var(--kv-settings-primary-fg);
     background: var(--kv-settings-primary-bg);
+    border-color: var(--kv-settings-primary-bg);
+  }
+
+  .kv-settings__button.is-primary:hover:not(:disabled) {
+    color: var(--kv-settings-primary-fg);
+    background: var(--kv-settings-primary-hover-bg);
+    border-color: var(--kv-settings-primary-hover-bg);
+  }
+
+  .kv-settings__button:disabled {
+    opacity: var(--kv-disabled-opacity);
+    cursor: default;
+  }
+
+  .kv-settings__toast {
+    position: fixed;
+    bottom: var(--kv-settings-toast-offset);
+    left: 50%;
+    z-index: 2;
+    padding: var(--kv-settings-toast-padding);
+    color: var(--kv-settings-toast-fg);
+    background: var(--kv-settings-toast-bg);
+    border: var(--kv-settings-toast-border);
+    border-radius: var(--kv-settings-toast-radius);
+    box-shadow: var(--kv-settings-toast-shadow);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    translate: -50% var(--kv-space);
+    transition:
+      opacity var(--kv-motion-duration),
+      translate var(--kv-motion-duration),
+      visibility 0s var(--kv-motion-duration);
+  }
+
+  .kv-settings__toast.is-visible {
+    opacity: 1;
+    visibility: visible;
+    translate: -50% 0;
+    transition:
+      opacity var(--kv-motion-duration),
+      translate var(--kv-motion-duration);
   }
 
   .kv-settings__table-wrap {
@@ -146,7 +229,7 @@
   .kv-settings td {
     padding: calc(var(--kv-space) * 0.5) var(--kv-gap);
     text-align: left;
-    vertical-align: top;
+    vertical-align: middle;
   }
 
   .kv-settings tr:hover {
