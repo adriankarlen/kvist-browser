@@ -63,6 +63,7 @@
     flex: none;
     width: var(--kv-downloads-bar-width);
     height: var(--kv-downloads-bar-height);
+    border: var(--kv-downloads-bar-border);
     border-radius: var(--kv-downloads-bar-radius);
     background: var(--kv-downloads-bar-track);
     overflow: hidden;

@@ -66,6 +66,7 @@
     column-gap: var(--kv-gap);
     align-items: baseline;
     padding: calc(var(--kv-space-sm) * var(--kv-density)) var(--kv-gap);
+    border: var(--kv-setup-option-border);
     border-radius: var(--kv-setup-option-radius);
     cursor: pointer;
   }
@@ -77,6 +78,7 @@
   .kv-setup__option.is-checked {
     background: var(--kv-setup-option-checked-bg);
     color: var(--kv-setup-option-checked-fg);
+    box-shadow: var(--kv-setup-option-checked-shadow);
   }
 
   .kv-setup__option:has(:focus-visible) {
@@ -124,6 +126,10 @@
   .kv-setup__option-hint {
     grid-column: 2;
     color: var(--kv-setup-muted-fg);
+  }
+
+  .kv-setup__option.is-checked .kv-setup__option-hint {
+    color: var(--kv-setup-option-checked-hint-fg);
   }
 
   .kv-setup__field {
@@ -183,18 +189,38 @@
   }
 
   .kv-setup__button {
+    position: relative;
     min-height: var(--kv-control-height);
     padding: 0 calc(var(--kv-gap) * 2);
     background: none;
-    border: none;
+    border: var(--kv-setup-button-border);
     border-radius: var(--kv-setup-button-radius);
+    box-shadow: var(--kv-setup-button-shadow);
     font: inherit;
     color: var(--kv-setup-button-fg);
     cursor: pointer;
+    transition:
+      box-shadow var(--kv-motion-duration),
+      transform var(--kv-motion-duration);
   }
 
   .kv-setup__button:hover:not(:disabled) {
     color: var(--kv-setup-button-hover-fg);
+    box-shadow: var(--kv-setup-button-hover-shadow);
+    transform: var(--kv-lift-transform);
+  }
+
+  .kv-setup__button:active:not(:disabled) {
+    box-shadow: var(--kv-setup-button-active-shadow);
+    transform: var(--kv-sink-transform);
+  }
+
+  /* Keeps the pointer while the control moves away from under it. */
+  .kv-setup__button:hover::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--kv-pointer-slop));
+    z-index: -1;
   }
 
   .kv-setup__button:focus-visible {
@@ -209,5 +235,9 @@
   .kv-setup__button.is-primary {
     background: var(--kv-setup-primary-bg);
     color: var(--kv-setup-primary-fg);
+  }
+
+  .kv-setup__button.is-primary:hover:not(:disabled) {
+    color: var(--kv-setup-primary-hover-fg);
   }
 }

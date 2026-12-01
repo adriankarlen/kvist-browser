@@ -82,4 +82,8 @@
     flex: none;
     color: var(--kv-completion-hint-fg);
   }
+
+  .kv-completion__item.is-active .kv-completion__hint {
+    color: var(--kv-completion-active-hint-fg);
+  }
 }

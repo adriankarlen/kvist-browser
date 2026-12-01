@@ -56,6 +56,10 @@
     color: var(--kv-menu-hint-fg);
   }
 
+  .kv-menu__item:hover:not(.is-disabled) .kv-menu__hint {
+    color: var(--kv-menu-hover-hint-fg);
+  }
+
   .kv-menu__separator {
     height: var(--kv-menu-separator-width);
     margin: var(--kv-menu-padding) 0;

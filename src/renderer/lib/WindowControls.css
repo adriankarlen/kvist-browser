@@ -19,6 +19,7 @@
   }
 
   .kv-window-controls__button {
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -26,15 +27,34 @@
     height: var(--kv-control-button-size);
     padding: var(--kv-control-button-padding);
     color: var(--kv-tab-fg);
+    border: var(--kv-control-button-border);
     border-radius: var(--kv-control-button-radius);
+    box-shadow: var(--kv-control-button-shadow);
     transition:
       background-color var(--kv-motion-duration),
-      color var(--kv-motion-duration);
+      color var(--kv-motion-duration),
+      box-shadow var(--kv-motion-duration),
+      transform var(--kv-motion-duration);
   }
 
   .kv-window-controls__button:hover {
     color: var(--kv-tab-hover-fg);
     background: var(--kv-window-controls-hover-bg);
+    box-shadow: var(--kv-control-button-hover-shadow);
+    transform: var(--kv-lift-transform);
+  }
+
+  .kv-window-controls__button:active {
+    box-shadow: var(--kv-control-button-active-shadow);
+    transform: var(--kv-sink-transform);
+  }
+
+  /* Keeps the pointer while the control moves away from under it. */
+  .kv-window-controls__button:hover::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--kv-pointer-slop));
+    z-index: -1;
   }
 
   .kv-window-controls__button.is-close:hover {
