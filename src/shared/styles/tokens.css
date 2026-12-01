@@ -57,6 +57,14 @@
     --kv-shadow-pressed: none;
     --kv-shadow-inset: none;
     --kv-shadow-overlay: 0 8px 32px var(--kv-color-shadow);
+    /* A control under the pointer. */
+    --kv-shadow-lifted: var(--kv-shadow-raised);
+
+    /* How a control moves under the pointer and while pressed; none keeps it still. */
+    --kv-lift-transform: none;
+    --kv-sink-transform: none;
+    /* How far past its edge a moving control still holds the pointer, so the move cannot drop a click. */
+    --kv-pointer-slop: 0px;
 
     --kv-focus-outline: none;
     --kv-disabled-opacity: 0.3;
@@ -74,6 +82,10 @@
     --kv-control-button-radius: var(--kv-radius-control);
     --kv-control-button-hover-bg: transparent;
     --kv-control-button-padding: 0 0.5ch;
+    --kv-control-button-border: none;
+    --kv-control-button-shadow: none;
+    --kv-control-button-hover-shadow: var(--kv-control-button-shadow);
+    --kv-control-button-active-shadow: var(--kv-control-button-shadow);
 
     /* Gap around and between the chrome panels; 0 sits everything flush. */
     --kv-chrome-inset: var(--kv-space);
@@ -125,13 +137,16 @@
     --kv-tab-bg: transparent;
     --kv-tab-radius: var(--kv-radius-control);
     --kv-tab-shadow: none;
+    --kv-tab-border: none;
     --kv-tab-weight: var(--kv-font-weight);
     --kv-tab-active-fg: var(--kv-color-fg);
     --kv-tab-active-bg: var(--kv-color-bg-selected);
     --kv-tab-active-shadow: var(--kv-shadow-pressed);
+    --kv-tab-active-border: var(--kv-tab-border);
     --kv-tab-active-weight: var(--kv-font-weight-strong);
     --kv-tab-marker-fg: var(--kv-color-accent);
     --kv-tab-hover-bg: var(--kv-color-bg-raised);
+    --kv-tab-hover-shadow: var(--kv-tab-shadow);
     --kv-tab-hover-fg: var(--kv-color-accent);
     --kv-tab-hover-close: var(--kv-color-danger);
     /* 0 shows the close button only while the tab is hovered or focused. */
@@ -151,6 +166,7 @@
     --kv-mode-fg: var(--kv-color-on-accent);
     --kv-mode-bg: var(--kv-color-accent);
     --kv-mode-radius: var(--kv-radius-control);
+    --kv-mode-border: none;
     --kv-mode-insert-bg: var(--kv-color-accent-alt);
     --kv-mode-command-bg: var(--kv-color-warning);
     --kv-mode-find-bg: var(--kv-color-warning);
@@ -188,6 +204,7 @@
     --kv-downloads-bar-height: 1em;
     --kv-downloads-bar-radius: var(--kv-radius-control);
     --kv-downloads-bar-track: var(--kv-color-bg-track);
+    --kv-downloads-bar-border: none;
     /* Column widths for the numbers, so digits changing cannot shift the row. */
     --kv-downloads-percent-width: 5ch;
     --kv-downloads-size-width: 18ch;
@@ -204,6 +221,8 @@
     --kv-bookmarks-item-radius: var(--kv-radius-control);
     --kv-bookmarks-selected-bg: var(--kv-color-bg-selected);
     --kv-bookmarks-selected-fg: var(--kv-color-accent);
+    --kv-bookmarks-selected-muted-fg: var(--kv-bookmarks-muted-fg);
+    --kv-bookmarks-selected-delete-fg: var(--kv-bookmarks-delete-fg);
     --kv-bookmarks-hover-bg: var(--kv-color-bg-raised);
     --kv-bookmarks-title-width: 40%;
     --kv-bookmarks-date-width: 10ch;
@@ -226,6 +245,7 @@
     --kv-menu-hover-fg: var(--kv-color-accent);
     --kv-menu-disabled-fg: var(--kv-color-fg-faint);
     --kv-menu-hint-fg: var(--kv-color-fg-faint);
+    --kv-menu-hover-hint-fg: var(--kv-menu-hint-fg);
     --kv-menu-min-width: 24ch;
     --kv-menu-item-height: var(--kv-control-height);
     --kv-menu-padding: var(--kv-space-sm);
@@ -243,6 +263,7 @@
     --kv-omnibox-field-radius: 0;
     --kv-omnibox-field-padding: 0;
     --kv-omnibox-field-height: auto;
+    --kv-omnibox-field-shadow: none;
     --kv-omnibox-field-focus-bg: var(--kv-omnibox-field-bg);
     --kv-omnibox-field-focus-shadow: none;
     /* Downloads and bookmarks buttons after the field. */
@@ -306,6 +327,10 @@
       oklch(80% 0.1 var(--kv-newtab-tile-h, 270))
     );
     --kv-newtab-tile-mark-radius: var(--kv-radius-control);
+    --kv-newtab-tile-mark-border: none;
+    --kv-newtab-tile-mark-shadow: none;
+    --kv-newtab-tile-mark-hover-shadow: var(--kv-newtab-tile-mark-shadow);
+    --kv-newtab-tile-mark-active-shadow: var(--kv-newtab-tile-mark-shadow);
 
     /* the command palette, a floating omnibox ([layout.omnibox] region = "floating") */
     --kv-palette-width: 80ch;
@@ -339,9 +364,12 @@
     --kv-setup-radius: var(--kv-panel-radius);
     --kv-setup-shadow: var(--kv-shadow-overlay);
     --kv-setup-option-radius: var(--kv-radius-control);
+    --kv-setup-option-border: none;
     --kv-setup-option-hover-bg: var(--kv-color-bg-raised);
     --kv-setup-option-checked-bg: var(--kv-color-bg-selected);
     --kv-setup-option-checked-fg: var(--kv-color-accent);
+    --kv-setup-option-checked-shadow: none;
+    --kv-setup-option-checked-hint-fg: var(--kv-setup-muted-fg);
     --kv-setup-marker-fg: var(--kv-color-accent);
     /* Never none: the wizard is driven by keyboard, so focus must always show. */
     --kv-setup-focus-outline: var(--kv-border-width) var(--kv-border-style) var(--kv-color-accent);
@@ -350,7 +378,12 @@
     --kv-setup-button-hover-fg: var(--kv-color-accent);
     --kv-setup-primary-fg: var(--kv-color-on-accent);
     --kv-setup-primary-bg: var(--kv-color-accent);
+    --kv-setup-primary-hover-fg: var(--kv-setup-button-hover-fg);
     --kv-setup-button-radius: var(--kv-radius-control);
+    --kv-setup-button-border: none;
+    --kv-setup-button-shadow: none;
+    --kv-setup-button-hover-shadow: var(--kv-setup-button-shadow);
+    --kv-setup-button-active-shadow: var(--kv-setup-button-shadow);
     --kv-setup-error-fg: var(--kv-color-danger);
 
     --kv-settings-width: 110ch;
@@ -378,15 +411,21 @@
     --kv-settings-conflict-fg: var(--kv-color-danger);
     --kv-settings-primary-bg: var(--kv-color-accent);
     --kv-settings-primary-fg: var(--kv-color-on-accent);
+    --kv-settings-primary-border-color: var(--kv-settings-primary-bg);
     --kv-settings-primary-hover-bg: color-mix(
       in srgb,
       var(--kv-color-accent) 85%,
       var(--kv-color-fg)
     );
+    --kv-settings-primary-hover-border-color: var(--kv-settings-primary-hover-bg);
     --kv-settings-button-fg: var(--kv-color-fg-dim);
     --kv-settings-button-hover-fg: var(--kv-color-accent);
     --kv-settings-button-radius: var(--kv-radius-control);
     --kv-settings-button-padding: 0 1ch;
+    --kv-settings-button-border: var(--kv-settings-input-border);
+    --kv-settings-button-shadow: none;
+    --kv-settings-button-hover-shadow: var(--kv-settings-button-shadow);
+    --kv-settings-button-active-shadow: var(--kv-settings-button-shadow);
     /* Never none: the page is a form, so keyboard focus must always show. */
     --kv-settings-focus-outline: var(--kv-border-width) var(--kv-border-style)
       var(--kv-color-accent);
@@ -414,6 +453,7 @@
     --kv-completion-row-min-height: auto;
     --kv-completion-active-bg: var(--kv-completion-hover-bg);
     --kv-completion-active-fg: var(--kv-completion-hover-fg);
+    --kv-completion-active-hint-fg: var(--kv-completion-hint-fg);
     --kv-completion-fg: var(--kv-color-fg);
     --kv-completion-hint-fg: var(--kv-color-fg-faint);
     --kv-completion-hover-bg: var(--kv-color-bg-raised);

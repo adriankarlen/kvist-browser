@@ -81,6 +81,43 @@ describe("the built-in modern recipe", () => {
   });
 });
 
+test("neobrutalism ships with the app", () => {
+  expect(BUILT_IN.has("neobrutalism")).toBe(true);
+});
+
+describe("the built-in neobrutalism recipe", () => {
+  const { base, meta, problems } = parseRecipe("neobrutalism", BUILT_IN.get("neobrutalism")?.toml);
+
+  test("parses cleanly, and names itself", () => {
+    expect(problems).toEqual([]);
+    expect(meta).toEqual({
+      name: "Neobrutalism",
+      description: "Loud and flat: thick ink borders, hard shadows, the URL bar at the bottom.",
+    });
+  });
+
+  test("uses standard keys", () => {
+    expect(base.inputMode).toBe("standard");
+    expect(base.keymap).toEqual(builtInKeymap("standard"));
+  });
+
+  test("puts tabs on top and the URL bar at the bottom, with the panels", () => {
+    const regions = Object.fromEntries(
+      Object.entries(base.layout).map(([id, placement]) => [id, placement.region]),
+    );
+
+    expect(regions).toEqual({
+      tabs: "top",
+      omnibox: "bottom",
+      bookmarks: "bottom",
+      downloads: "bottom",
+      status: "bottom",
+      find: "bottom",
+      completion: "overlay",
+    });
+  });
+});
+
 describe("parseRecipe", () => {
   test("a recipe with no TOML is the defaults, under its own name", () => {
     expect(parseRecipe("plain", undefined)).toEqual({
@@ -202,12 +239,15 @@ describe("resolveRecipe", () => {
       name: "tui",
       origin: "builtin",
       problems: [
-        { field: "recipe", reason: 'no recipe named "nope"; available: "mine", "modern", "tui"' },
+        {
+          field: "recipe",
+          reason: 'no recipe named "nope"; available: "mine", "modern", "neobrutalism", "tui"',
+        },
       ],
     });
   });
 
   test("the catalog names each recipe once", () => {
-    expect(recipeCatalog(["tui", "a"])).toEqual(["a", "modern", "tui"]);
+    expect(recipeCatalog(["tui", "a"])).toEqual(["a", "modern", "neobrutalism", "tui"]);
   });
 });

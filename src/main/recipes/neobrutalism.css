@@ -1,0 +1,256 @@
+/*
+ * Flat bright fills, thick ink borders and hard offset shadows. Light is
+ * cream; dark is graphite, with darker raised parts. The ink is near-black
+ * in both, so bright fills always carry ink text and an ink edge.
+ */
+:root {
+  color-scheme: light dark;
+
+  --kv-color-bg: light-dark(#fdf3dc, #2b2d36);
+  --kv-color-bg-raised: light-dark(#fffdf6, #1e2028);
+  --kv-color-bg-selected: light-dark(#ffb3cb, #ff8fb1);
+  --kv-color-bg-track: light-dark(#f0e2bd, #3b3e4a);
+
+  --kv-color-fg: light-dark(#111111, #eeebe3);
+  --kv-color-fg-dim: light-dark(#3a362e, #c9c5bb);
+  --kv-color-fg-faint: light-dark(#5c574c, #a09da6);
+
+  --kv-color-accent: light-dark(#ffcf1f, #ffd84d);
+  --kv-color-accent-alt: light-dark(#1f4fd8, #8fb0ff);
+  --kv-color-warning: light-dark(#a35a00, #ffb34d);
+  --kv-color-danger: light-dark(#c8173f, #ff7b95);
+
+  --kv-color-border: light-dark(#111111, #0e0f14);
+  --kv-color-on-accent: #111111;
+  --kv-color-shadow: light-dark(#111111, #0e0f14);
+  --kv-color-glint: transparent;
+
+  --kv-font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --kv-font-size: 14px;
+  --kv-font-weight: 500;
+  --kv-font-weight-strong: 800;
+
+  --kv-density: 1;
+  --kv-control-height: calc(34px * var(--kv-density));
+
+  --kv-space: 8px;
+  --kv-space-sm: 4px;
+  --kv-gap: 8px;
+
+  --kv-border-width: 3px;
+  --kv-border-style: solid;
+  --kv-separator-width: 2px;
+
+  --kv-radius: 6px;
+  --kv-radius-control: 4px;
+
+  --kv-shadow-raised: 4px 4px 0 var(--kv-color-shadow);
+  --kv-shadow-lifted: 6px 6px 0 var(--kv-color-shadow);
+  --kv-shadow-pressed: 0 0 0 var(--kv-color-shadow);
+  --kv-shadow-inset: none;
+  --kv-shadow-overlay: 8px 8px 0 var(--kv-color-shadow);
+
+  /* Lifting toward the light leaves the shadow's far edge in place; sinking lands on it. */
+  --kv-lift-transform: translate(-2px, -2px);
+  --kv-sink-transform: translate(3px, 3px);
+  --kv-pointer-slop: 6px;
+
+  --kv-focus-outline: 3px solid var(--kv-color-accent-alt);
+  --kv-disabled-opacity: 0.4;
+
+  --kv-icon-style: image;
+  --kv-icon-size: 16px;
+  --kv-motion-duration: 80ms;
+
+  --kv-control-button-size: var(--kv-control-height);
+  --kv-control-button-radius: var(--kv-radius-control);
+  --kv-control-button-padding: 0;
+  --kv-control-button-hover-bg: var(--kv-color-bg-raised);
+  --kv-control-button-border: 2px solid var(--kv-color-border);
+  --kv-control-button-shadow: 3px 3px 0 var(--kv-color-shadow);
+  --kv-control-button-hover-shadow: 5px 5px 0 var(--kv-color-shadow);
+  --kv-control-button-active-shadow: var(--kv-shadow-pressed);
+
+  /* Room between the panels for their shadows. */
+  --kv-chrome-inset: 12px;
+  --kv-tabstrip-height: var(--kv-control-height);
+  --kv-sidebar-width: 240px;
+  --kv-omnibox-height: var(--kv-control-height);
+  --kv-tab-width: 200px;
+
+  --kv-panel-bg: var(--kv-color-bg-raised);
+  --kv-panel-shadow: var(--kv-shadow-raised);
+  --kv-panel-focus-outline: none;
+  --kv-panel-label-display: none;
+
+  --kv-content-bg: var(--kv-color-bg-raised);
+  --kv-content-padding: 0;
+
+  /* Bare tabs on the chrome, with room right and below for their shadows. */
+  --kv-tabstrip-bg: transparent;
+  --kv-tabstrip-border: none;
+  --kv-tabstrip-radius: 0;
+  --kv-tabstrip-shadow: none;
+  --kv-tabstrip-padding: 0 5px 5px 0;
+  --kv-tabstrip-gap: 10px;
+  --kv-tabstrip-new-padding: 0;
+
+  --kv-tab-padding: 0 6px 0 10px;
+  --kv-tab-fg: var(--kv-color-fg-dim);
+  --kv-tab-bg: var(--kv-color-bg-raised);
+  --kv-tab-border: 2px solid var(--kv-color-border);
+  --kv-tab-radius: var(--kv-radius-control);
+  --kv-tab-weight: 600;
+  --kv-tab-hover-bg: var(--kv-color-bg-raised);
+  --kv-tab-hover-fg: var(--kv-color-fg);
+  --kv-tab-hover-shadow: 3px 3px 0 var(--kv-color-shadow);
+  --kv-tab-hover-close: currentcolor;
+  --kv-tab-active-fg: var(--kv-color-on-accent);
+  --kv-tab-active-bg: var(--kv-color-accent);
+  --kv-tab-active-shadow: 3px 3px 0 var(--kv-color-shadow);
+  --kv-tab-active-weight: var(--kv-font-weight-strong);
+  --kv-tab-marker-fg: currentcolor;
+  --kv-tab-loading-animation: kv-spin 0.9s linear infinite;
+
+  --kv-window-controls-display: flex;
+
+  --kv-mode-border: 2px solid var(--kv-color-border);
+  --kv-mode-insert-bg: #8fb0ff;
+  --kv-mode-command-bg: light-dark(#ffb84d, #ffb34d);
+  --kv-mode-find-bg: var(--kv-mode-command-bg);
+  --kv-mode-prompt-bg: var(--kv-mode-command-bg);
+
+  --kv-omnibox-bg: transparent;
+  --kv-omnibox-border: none;
+  --kv-omnibox-radius: 0;
+  --kv-omnibox-shadow: none;
+  --kv-omnibox-padding: 0;
+  --kv-omnibox-field-display: flex;
+  --kv-omnibox-field-bg: var(--kv-color-bg-raised);
+  --kv-omnibox-field-border: var(--kv-border-width) var(--kv-border-style) var(--kv-color-border);
+  --kv-omnibox-field-radius: var(--kv-radius-control);
+  --kv-omnibox-field-padding: 0 6px 0 12px;
+  --kv-omnibox-field-height: var(--kv-control-height);
+  --kv-omnibox-field-shadow: var(--kv-shadow-raised);
+  --kv-omnibox-field-focus-shadow:
+    inset 0 0 0 2px var(--kv-color-accent-alt), var(--kv-shadow-lifted);
+  --kv-omnibox-actions-display: flex;
+  --kv-omnibox-devtools-display: none;
+  --kv-omnibox-zoom-default-display: none;
+  --kv-omnibox-prompt-fg: var(--kv-color-fg-dim);
+  --kv-omnibox-button-fg: var(--kv-color-fg);
+  --kv-omnibox-button-hover-fg: var(--kv-color-fg);
+  --kv-omnibox-busy-fg: var(--kv-color-accent-alt);
+  --kv-omnibox-bookmark-fg: var(--kv-color-fg-faint);
+  --kv-omnibox-bookmark-active-fg: var(--kv-color-accent-alt);
+
+  --kv-cmdline-prompt-fg: var(--kv-color-fg);
+  --kv-find-prompt-fg: var(--kv-color-fg);
+  --kv-prompt-prompt-fg: var(--kv-color-fg);
+  --kv-prompt-allow-hover-fg: var(--kv-color-fg);
+
+  --kv-downloads-bar-width: 120px;
+  --kv-downloads-bar-height: 12px;
+  --kv-downloads-bar-border: 2px solid var(--kv-color-border);
+
+  --kv-bookmarks-prompt-fg: var(--kv-color-fg);
+  --kv-bookmarks-hover-bg: var(--kv-color-bg);
+  --kv-bookmarks-selected-fg: var(--kv-color-on-accent);
+  --kv-bookmarks-selected-muted-fg: var(--kv-color-on-accent);
+  --kv-bookmarks-selected-delete-fg: var(--kv-color-on-accent);
+
+  --kv-menu-shadow: var(--kv-shadow-raised);
+  --kv-menu-hover-bg: var(--kv-color-accent);
+  --kv-menu-hover-fg: var(--kv-color-on-accent);
+  --kv-menu-hover-hint-fg: var(--kv-color-on-accent);
+  --kv-menu-min-width: 220px;
+
+  --kv-completion-bg: var(--kv-color-bg-raised);
+  --kv-completion-shadow: var(--kv-shadow-raised);
+  --kv-completion-hover-bg: var(--kv-color-bg);
+  --kv-completion-hover-fg: var(--kv-color-fg);
+  --kv-completion-active-bg: var(--kv-color-bg-selected);
+  --kv-completion-active-fg: var(--kv-color-on-accent);
+  --kv-completion-active-hint-fg: var(--kv-color-on-accent);
+  --kv-completion-row-gap: 2px;
+  --kv-completion-row-padding: 0 12px;
+  --kv-completion-row-min-height: 34px;
+  --kv-completion-badge-width: 24px;
+  --kv-completion-badge-weight: var(--kv-font-weight-strong);
+  --kv-completion-badge-tint: 22%;
+  --kv-completion-kind-tab-fg: var(--kv-color-fg);
+  --kv-completion-kind-bookmark-fg: var(--kv-color-danger);
+  --kv-completion-kind-command-fg: var(--kv-color-accent-alt);
+
+  --kv-palette-width: 680px;
+  --kv-palette-top: 14vh;
+  --kv-palette-padding: 16px;
+  --kv-palette-gap: 12px;
+  --kv-palette-input-height: 44px;
+  --kv-palette-input-bg: var(--kv-color-bg);
+  --kv-palette-input-border: var(--kv-border-width) var(--kv-border-style) var(--kv-color-border);
+  --kv-palette-input-radius: var(--kv-radius-control);
+  --kv-palette-input-padding: 0 14px;
+
+  --kv-setup-width: 600px;
+  --kv-setup-heading-fg: var(--kv-color-fg);
+  --kv-setup-option-border: 2px solid var(--kv-color-border);
+  --kv-setup-option-hover-bg: var(--kv-color-bg);
+  --kv-setup-option-checked-fg: var(--kv-color-on-accent);
+  --kv-setup-option-checked-shadow: 3px 3px 0 var(--kv-color-shadow);
+  --kv-setup-option-checked-hint-fg: var(--kv-color-on-accent);
+  --kv-setup-marker-fg: currentcolor;
+  --kv-setup-focus-outline: var(--kv-focus-outline);
+  --kv-setup-button-fg: var(--kv-color-fg);
+  --kv-setup-button-hover-fg: var(--kv-color-fg);
+  --kv-setup-button-border: 2px solid var(--kv-color-border);
+  --kv-setup-button-shadow: 3px 3px 0 var(--kv-color-shadow);
+  --kv-setup-button-hover-shadow: 5px 5px 0 var(--kv-color-shadow);
+  --kv-setup-button-active-shadow: var(--kv-shadow-pressed);
+  --kv-setup-primary-hover-fg: var(--kv-color-on-accent);
+
+  --kv-settings-heading-fg: var(--kv-color-fg);
+  --kv-settings-header-stuck-shadow: 0 var(--kv-border-width) 0 var(--kv-color-border);
+  --kv-settings-input-border: 2px solid var(--kv-color-border);
+  --kv-settings-input-focus-border-color: var(--kv-color-accent-alt);
+  --kv-settings-input-focus-shadow: 3px 3px 0 var(--kv-color-shadow);
+  --kv-settings-row-hover-bg: var(--kv-color-bg);
+  --kv-settings-checkbox-accent: var(--kv-color-accent-alt);
+  --kv-settings-primary-border-color: var(--kv-color-border);
+  --kv-settings-primary-hover-border-color: var(--kv-color-border);
+  --kv-settings-button-fg: var(--kv-color-fg);
+  --kv-settings-button-hover-fg: var(--kv-color-fg);
+  --kv-settings-button-padding: 0 12px;
+  --kv-settings-button-shadow: 3px 3px 0 var(--kv-color-shadow);
+  --kv-settings-button-hover-shadow: 5px 5px 0 var(--kv-color-shadow);
+  --kv-settings-button-active-shadow: var(--kv-shadow-pressed);
+  --kv-settings-focus-outline: var(--kv-focus-outline);
+  --kv-settings-toast-border: var(--kv-panel-border);
+
+  --kv-newtab-style: start;
+  --kv-newtab-clock-size: clamp(72px, 12vh, 128px);
+  --kv-newtab-clock-weight: var(--kv-font-weight-strong);
+  --kv-newtab-search-radius: var(--kv-radius-control);
+  --kv-newtab-search-focus-border-color: var(--kv-color-accent-alt);
+  --kv-newtab-search-focus-shadow: var(--kv-shadow-lifted);
+  --kv-newtab-tile-fg: var(--kv-color-fg);
+  --kv-newtab-tile-hover-bg: transparent;
+  --kv-newtab-tile-radius: var(--kv-radius);
+  --kv-newtab-tile-mark-bg: oklch(86% 0.15 var(--kv-newtab-tile-h, 90));
+  --kv-newtab-tile-mark-hover-bg: oklch(90% 0.13 var(--kv-newtab-tile-h, 90));
+  --kv-newtab-tile-mark-fg: var(--kv-color-on-accent);
+  --kv-newtab-tile-mark-radius: var(--kv-radius-control);
+  --kv-newtab-tile-mark-border: 2px solid var(--kv-color-border);
+  --kv-newtab-tile-mark-shadow: 3px 3px 0 var(--kv-color-shadow);
+  --kv-newtab-tile-mark-hover-shadow: 5px 5px 0 var(--kv-color-shadow);
+  --kv-newtab-tile-mark-active-shadow: var(--kv-shadow-pressed);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --kv-motion-duration: 0s;
+    --kv-lift-transform: none;
+    --kv-sink-transform: none;
+    --kv-tab-loading-animation: none;
+  }
+}

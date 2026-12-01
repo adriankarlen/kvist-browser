@@ -70,10 +70,20 @@
     color: var(--kv-bookmarks-muted-fg);
   }
 
+  /* Zero-specificity row, so the delete button's own hover still wins. */
+  :where(.kv-bookmarks__item.is-selected) .kv-bookmarks__url,
+  :where(.kv-bookmarks__item.is-selected) .kv-bookmarks__date {
+    color: var(--kv-bookmarks-selected-muted-fg);
+  }
+
   .kv-bookmarks__delete {
     display: inline-flex;
     flex: none;
     color: var(--kv-bookmarks-delete-fg);
+  }
+
+  :where(.kv-bookmarks__item.is-selected) .kv-bookmarks__delete {
+    color: var(--kv-bookmarks-selected-delete-fg);
   }
 
   .kv-bookmarks__delete:hover {

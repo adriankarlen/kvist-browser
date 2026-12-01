@@ -287,6 +287,7 @@
     }
 
     .start-tile {
+      position: relative;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -300,18 +301,37 @@
       border-radius: var(--kv-newtab-tile-radius);
       transition:
         background-color var(--kv-motion-duration),
-        color var(--kv-motion-duration);
+        color var(--kv-motion-duration),
+        transform var(--kv-motion-duration);
     }
 
     .start-tile:hover,
     .start-tile:focus-visible {
       color: var(--kv-newtab-tile-hover-fg);
       background: var(--kv-newtab-tile-hover-bg);
+      transform: var(--kv-lift-transform);
+    }
+
+    .start-tile:active {
+      transform: var(--kv-sink-transform);
+    }
+
+    /* Keeps the pointer while the tile moves away from under it. */
+    .start-tile:hover::after {
+      content: "";
+      position: absolute;
+      inset: calc(-1 * var(--kv-pointer-slop));
+      z-index: -1;
     }
 
     .start-tile:hover .start-tile__mark,
     .start-tile:focus-visible .start-tile__mark {
       background: var(--kv-newtab-tile-mark-hover-bg);
+      box-shadow: var(--kv-newtab-tile-mark-hover-shadow);
+    }
+
+    .start-tile:active .start-tile__mark {
+      box-shadow: var(--kv-newtab-tile-mark-active-shadow);
     }
 
     .start-tile__mark {
@@ -323,8 +343,12 @@
       font-size: 20px;
       font-weight: var(--kv-font-weight-strong);
       background: var(--kv-newtab-tile-mark-bg);
+      border: var(--kv-newtab-tile-mark-border);
       border-radius: var(--kv-newtab-tile-mark-radius);
-      transition: background-color var(--kv-motion-duration);
+      box-shadow: var(--kv-newtab-tile-mark-shadow);
+      transition:
+        background-color var(--kv-motion-duration),
+        box-shadow var(--kv-motion-duration);
     }
 
     .start-tile__name {

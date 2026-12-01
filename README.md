@@ -546,17 +546,17 @@ changes Kvist's own UI only: websites keep following your OS setting. A plain
 value applies in both schemes; use `light-dark(light, dark)` to set one per
 scheme.
 
-| Metric family   | Tokens                                                                                  |
-| --------------- | --------------------------------------------------------------------------------------- |
-| Font            | `--kv-font-family`, `--kv-font-size`, `--kv-font-weight`, `--kv-font-weight-strong`     |
-| Density         | `--kv-density`, and `--kv-control-height` built from it                                 |
-| Space           | `--kv-space`, `--kv-space-sm`, `--kv-gap`, `--kv-chrome-inset`                          |
-| Border          | `--kv-border-width`, `--kv-border-style`, `--kv-border-color`, `--kv-separator-width`   |
-| Radius          | `--kv-radius` (panels, menus), `--kv-radius-control` (tabs, rows, badges, bars)         |
-| Shadow          | `--kv-shadow-raised`, `--kv-shadow-pressed`, `--kv-shadow-inset`, `--kv-shadow-overlay` |
-| Focus and state | `--kv-focus-outline`, `--kv-disabled-opacity`                                           |
-| Icons           | `--kv-icon-style`, `--kv-icon-size`                                                     |
-| Motion          | `--kv-motion-duration`                                                                  |
+| Metric family   | Tokens                                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------- |
+| Font            | `--kv-font-family`, `--kv-font-size`, `--kv-font-weight`, `--kv-font-weight-strong`                           |
+| Density         | `--kv-density`, and `--kv-control-height` built from it                                                       |
+| Space           | `--kv-space`, `--kv-space-sm`, `--kv-gap`, `--kv-chrome-inset`                                                |
+| Border          | `--kv-border-width`, `--kv-border-style`, `--kv-border-color`, `--kv-separator-width`                         |
+| Radius          | `--kv-radius` (panels, menus), `--kv-radius-control` (tabs, rows, badges, bars)                               |
+| Shadow          | `--kv-shadow-raised`, `--kv-shadow-lifted`, `--kv-shadow-pressed`, `--kv-shadow-inset`, `--kv-shadow-overlay` |
+| Focus and state | `--kv-focus-outline`, `--kv-disabled-opacity`                                                                 |
+| Icons           | `--kv-icon-style`, `--kv-icon-size`                                                                           |
+| Motion          | `--kv-motion-duration`, `--kv-lift-transform`, `--kv-sink-transform`                                          |
 
 Shadows next to the page only show inside `--kv-chrome-inset`, because the
 page is drawn above the chrome. The completion list has room for its shadow
@@ -565,6 +565,11 @@ page is drawn above the chrome. The completion list has room for its shadow
 The page's corners follow `--kv-content-radius`, less the frame's border and
 padding, so a rounded frame gets a rounded page. A page in full screen is
 square.
+
+Buttons and tabs move by `--kv-lift-transform` under the pointer and by
+`--kv-sink-transform` while pressed. Both are `none` unless a recipe sets
+them, and `neobrutalism` sets them back to `none` when your OS asks for
+reduced motion.
 
 #### Icons
 
@@ -628,7 +633,7 @@ whole borders (`2px solid …`). Set the colour alone with
 
 A recipe is a starting point: a look, plus defaults for input and layout.
 Pick one with `recipe = "<name>"` in `config.toml`, or switch live with
-`:recipe <name>`. Two are built in: `modern` and `tui`.
+`:recipe <name>`. Three are built in: `modern`, `neobrutalism` and `tui`.
 
 `modern` is what a new install gets when you skip the setup wizard. It is
 for people who come from a usual browser, or from Arc. It uses the usual
@@ -638,6 +643,14 @@ bookmarks, and the page sits in a rounded frame. Icons are Lucide line
 icons, the font is your system font, and the palette is violet-tinted. It
 follows your OS between light and dark; set `color-scheme` in `config.css`
 to pin one. On macOS the traffic lights sit in the tab strip.
+
+`neobrutalism` is loud and flat: thick ink borders, hard offset shadows,
+bright yellow, pink and blue fills, and a heavy system font. Buttons and tabs
+lift under the pointer and sink when pressed. It uses the usual browser keys,
+with tabs on top and the URL bar at the bottom, so completion lists open
+upwards. Light is cream; dark is graphite, with raised parts darker than the
+background. Borders and shadows are near-black ink in both. It follows your
+OS; set `color-scheme` in `config.css` to pin one.
 
 `tui` gives Kvist its TUI look: Rosé Pine (dark, or Rosé Pine Dawn with
 `color-scheme: light`), a monospace font, and framed panels with labels in

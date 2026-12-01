@@ -27,6 +27,7 @@
     background: var(--kv-omnibox-field-bg);
     border: var(--kv-omnibox-field-border);
     border-radius: var(--kv-omnibox-field-radius);
+    box-shadow: var(--kv-omnibox-field-shadow);
     transition:
       background-color var(--kv-motion-duration),
       box-shadow var(--kv-motion-duration);
@@ -44,6 +45,7 @@
   }
 
   .kv-omnibox__button {
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -51,10 +53,14 @@
     height: var(--kv-control-button-size);
     color: var(--kv-omnibox-button-fg);
     padding: var(--kv-control-button-padding);
+    border: var(--kv-control-button-border);
     border-radius: var(--kv-control-button-radius);
+    box-shadow: var(--kv-control-button-shadow);
     transition:
       background-color var(--kv-motion-duration),
-      color var(--kv-motion-duration);
+      color var(--kv-motion-duration),
+      box-shadow var(--kv-motion-duration),
+      transform var(--kv-motion-duration);
   }
 
   .kv-omnibox__devtools {
@@ -69,6 +75,21 @@
   .kv-omnibox__button:not(:disabled):hover {
     color: var(--kv-omnibox-button-hover-fg);
     background: var(--kv-control-button-hover-bg);
+    box-shadow: var(--kv-control-button-hover-shadow);
+    transform: var(--kv-lift-transform);
+  }
+
+  .kv-omnibox__button:not(:disabled):active {
+    box-shadow: var(--kv-control-button-active-shadow);
+    transform: var(--kv-sink-transform);
+  }
+
+  /* Keeps the pointer while the control moves away from under it. */
+  .kv-omnibox__button:hover::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--kv-pointer-slop));
+    z-index: -1;
   }
 
   .kv-omnibox__button.is-busy {
