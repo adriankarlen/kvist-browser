@@ -25,12 +25,18 @@ function splitShadows(value: string): string[] {
 }
 
 const FUNCTION = /[a-z-]+\([^()]*(?:\([^()]*\)[^()]*)*\)/gi;
+
+/**
+ * A blur is a Gaussian with σ at half its radius, and Chromium paints it out
+ * to 3σ. Blink's own shadow outsets round the same way.
+ */
+const blurReach = (blur: number): number => Math.ceil(3 * (Math.max(blur, 0) / 2));
+
 const LENGTH = /^-?(?:\d+\.?\d*|\.\d+)(?:px)?$/;
 
 /**
  * How far a computed `box-shadow` paints past the box, from Chromium's
- * resolved form in px. An inset shadow reaches nowhere. The whole blur radius
- * counts: spare room is only transparent pixels.
+ * resolved form in px. An inset shadow reaches nowhere.
  */
 export function shadowReach(boxShadow: string): CompletionReach {
   if (boxShadow.trim() === "" || boxShadow.trim() === "none") return NO_REACH;
@@ -44,7 +50,7 @@ export function shadowReach(boxShadow: string): CompletionReach {
       .filter((word) => LENGTH.test(word))
       .map((word) => Number.parseFloat(word));
 
-    const grow = Math.max(blur, 0) + spread;
+    const grow = blurReach(blur) + spread;
 
     return {
       top: Math.max(reach.top, grow - y),

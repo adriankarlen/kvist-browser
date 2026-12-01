@@ -25,28 +25,37 @@ describe("shadowReach", () => {
     });
   });
 
-  test("blur and spread reach every side", () => {
+  test("a blur reaches one and a half times its radius, and spread adds to it", () => {
     expect(shadowReach("rgba(0, 0, 0, 0.45) 0px 4px 16px 2px")).toEqual({
-      top: 14,
-      right: 18,
-      bottom: 22,
-      left: 18,
+      top: 22,
+      right: 26,
+      bottom: 30,
+      left: 26,
+    });
+  });
+
+  test("a blur's reach is rounded up to a whole pixel", () => {
+    expect(shadowReach("rgb(0, 0, 0) 0px 0px 3px 0px")).toEqual({
+      top: 5,
+      right: 5,
+      bottom: 5,
+      left: 5,
     });
   });
 
   test("a negative spread pulls the shadow in", () => {
     expect(shadowReach("rgba(0, 0, 0, 0.5) 0px 18px 48px -18px")).toEqual({
-      top: 12,
-      right: 30,
-      bottom: 48,
-      left: 30,
+      top: 36,
+      right: 54,
+      bottom: 72,
+      left: 54,
     });
   });
 
   test("several shadows reach as far as the farthest on each side", () => {
     expect(
       shadowReach("rgb(0, 0, 0) 4px 4px 0px 0px, rgba(255, 255, 255, 0.8) -2px -2px 6px 0px"),
-    ).toEqual({ top: 8, right: 4, bottom: 4, left: 8 });
+    ).toEqual({ top: 11, right: 7, bottom: 7, left: 11 });
   });
 
   test("an inset shadow paints inside the box", () => {
