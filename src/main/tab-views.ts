@@ -6,7 +6,7 @@ import { type Layout, Msg } from "./features/tabs/tabs.program";
 import { TabLayout } from "./tab-layout";
 import type { PageSenders } from "./links";
 import type { PageContents } from "./page-host";
-import { Tab } from "./tab";
+import { isSettingsUrl, Tab } from "./tab";
 import type { ViewStack } from "./view-stack";
 import type { ZoomStoreAccess } from "./zoom";
 
@@ -17,6 +17,7 @@ export interface TabViewHooks {
   isBookmarked(url: string): boolean;
   connectPage(page: PageContents): PageSenders;
   navigated(page: PageContents, url: string): void;
+  leftSettings(): void;
   inPageNavigation(page: PageContents, url: string): void;
   external(
     url: string,
@@ -219,7 +220,35 @@ export class TabViews {
       editable: (editable: boolean) =>
         hooks.dispatch(Msg.cases.TabEditableChanged.make({ id, editable, focused: true })),
       inPageNavigation: (page: PageContents, url: string) => hooks.inPageNavigation(page, url),
-      navigated: (page: PageContents, url: string) => hooks.navigated(page, url),
+      navigated: (page: PageContents, url: string) => {
+        if (isSettingsUrl(url)) {
+          const owner = [...this.#tabs.values()].find(
+            (candidate) => candidate.id !== id && isSettingsUrl(candidate.snapshot().url),
+          );
+
+          if (owner !== undefined) {
+            tab()?.suppressSettingsLeave();
+            hooks.dispatch(Msg.cases.TabDiscarded.make({ id }));
+            hooks.dispatch(Msg.cases.TabActivated.make({ id: owner.id }));
+
+            return;
+          }
+        }
+
+        hooks.navigated(page, url);
+      },
+      settingsNavigation: () => {
+        const owner = [...this.#tabs.values()].find(
+          (candidate) => candidate.id !== id && isSettingsUrl(candidate.snapshot().url),
+        );
+
+        if (owner === undefined) return true;
+        hooks.dispatch(Msg.cases.TabDiscarded.make({ id }));
+        hooks.dispatch(Msg.cases.TabActivated.make({ id: owner.id }));
+
+        return false;
+      },
+      leftSettings: () => hooks.leftSettings(),
       key: (input: KeyInput, source: KeySource) => hooks.key(input, source),
       copyText: (text: string) => void clipboard.writeText(text),
       menuCss: () => this.#menuCss,

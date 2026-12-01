@@ -7,6 +7,7 @@ import * as Messages from "../features/messages/messages.program";
 import * as Palette from "../features/palette/palette.program";
 import * as Prompts from "../features/prompts/prompts.program";
 import * as Setup from "../features/setup/setup.program";
+import * as Settings from "../features/settings/settings.program";
 import * as Tabs from "../features/tabs/tabs.program";
 import * as Vim from "../features/vim/vim.program";
 import * as Window from "../features/window/window.program";
@@ -21,6 +22,7 @@ export interface Model {
   readonly palette: Palette.Model;
   readonly prompts: Prompts.Model;
   readonly setup: Setup.Model;
+  readonly settings: Settings.Model;
   readonly tabs: Tabs.Model;
   readonly vim: Vim.Model;
   readonly window: Window.Model;
@@ -35,6 +37,7 @@ export type Msg =
   | Palette.Msg
   | Prompts.Msg
   | Setup.Msg
+  | Settings.Msg
   | Tabs.Msg
   | Vim.Msg
   | Window.Msg;
@@ -61,6 +64,7 @@ export const program: Program<Model, Msg, Cmd> = {
     palette: Palette.init,
     prompts: Prompts.init,
     setup: Setup.init,
+    settings: Settings.init,
     tabs: Tabs.init,
     vim: Vim.init,
     window: Window.init,
@@ -74,6 +78,7 @@ export const program: Program<Model, Msg, Cmd> = {
     route("palette", Palette.Msg, Palette.update),
     route("prompts", Prompts.Msg, Prompts.update),
     route("setup", Setup.Msg, Setup.update),
+    route("settings", Settings.Msg, Settings.update),
     route("tabs", Tabs.Msg, Tabs.update),
     route("vim", Vim.Msg, Vim.update),
     route("window", Window.Msg, Window.update),

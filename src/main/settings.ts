@@ -285,7 +285,10 @@ function parseKeys(
 
   problems.push(...unresolved, ...built.problems);
 
-  return { inputMode: preset.engine, keymap: { name: preset.name, bindings: built.bindings } };
+  return {
+    inputMode: preset.engine,
+    keymap: { name: preset.name, bindings: built.bindings, conflicts: built.conflicts },
+  };
 }
 
 /** DEFAULT_SETTINGS with the vim preset's keys, which only main can build. */

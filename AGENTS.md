@@ -213,14 +213,20 @@ rendered by `src/setup/`, with its own preload and `SetupRpcs`.
   Ending it at once would flash the old look for the watcher's debounce.
 - **Previews carry a revision.** The main program has no `keyOf`, so a
   slow preview can land after a newer one. The setup slice drops it.
-- **The files are created, never replaced** (`flag: "wx"`). A
+- **First-run files are created, never replaced** (`flag: "wx"`). A
   `config.toml` that appears meanwhile wins, and the wizard closes.
-  `config.css` is written only for a density other than normal.
+  `config.css` is written only for a density other than normal. Later
+  setup and `kvist://settings` saves patch `config.toml` and replace only the
+  `/* kvist:settings:start */` block in `config.css`.
 - **Focus asks for insert mode**, so every key reaches the wizard in
   either input mode. A blur does not close it: clicking the chrome to look
   at the preview is allowed.
 - Choices and steps live in the wizard's document. Main checks what it is
   sent (`choicesProblem`) and does not trust the view.
+- **`:setup` reopens the same wizard with active choices.**
+  `kvist://settings` is the wider internal-tab editor for layout, theme tokens,
+  and the live key binding inspector. Both use the same preview and config-file
+  pipeline.
 
 ## Icons
 

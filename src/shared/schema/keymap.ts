@@ -32,14 +32,27 @@ export const Binding = Schema.Struct({
   arg: Schema.optionalKey(Schema.String),
   /** The mode the command leaves behind, taken from the command. */
   enter: Schema.optionalKey(Mode),
+  /** Which key layer owns this live binding. */
+  source: Schema.optionalKey(Schema.Literals(["default", "preset", "config"])),
 });
 
 export type Binding = typeof Binding.Type;
+
+export const KeymapConflict = Schema.Struct({
+  table: KeyTable,
+  notation: Schema.String,
+  reason: Schema.String,
+  file: Schema.optionalKey(Schema.String),
+});
+
+export type KeymapConflict = typeof KeymapConflict.Type;
 
 export const Keymap = Schema.Struct({
   /** The preset `[input] mode` named, once resolved. */
   name: Schema.String,
   bindings: Schema.Array(Binding),
+  /** Invalid or shadowed entries retained for the settings inspector. */
+  conflicts: Schema.optionalKey(Schema.Array(KeymapConflict)),
 });
 
 export type Keymap = typeof Keymap.Type;

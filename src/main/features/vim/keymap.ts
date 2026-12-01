@@ -1,9 +1,11 @@
-import { Result, Schema } from "effect";
+import { Predicate, Result, Schema } from "effect";
 import type { Problem } from "../../../shared/config";
 import type { InputMode } from "../../../shared/schema/config";
 import {
   type Binding,
+  KeyTable as KeyTableSchema,
   type KeyTable,
+  type KeymapConflict,
   type KeyToken,
   MODAL_TABLES,
 } from "../../../shared/schema/keymap";
@@ -22,6 +24,7 @@ export interface KeyLayer {
 export interface BuiltKeymap {
   readonly bindings: ReadonlyArray<Binding>;
   readonly problems: ReadonlyArray<Problem>;
+  readonly conflicts: ReadonlyArray<KeymapConflict>;
 }
 
 const TABLES: ReadonlyArray<KeyTable> = [...MODAL_TABLES, "chords"];
@@ -150,6 +153,24 @@ function applyLayer(
   problems.push(...found.map((problem) => (file === undefined ? problem : { ...problem, file })));
 }
 
+const conflictOf = (problem: Problem): KeymapConflict | undefined => {
+  const match = /^keys\.(normal|insert|hint|prompt|chords)\.("(?:\\.|[^"\\])*")$/.exec(
+    problem.field,
+  );
+
+  const table = match?.[1];
+  const encoded = match?.[2];
+
+  if (!Schema.is(KeyTableSchema)(table) || encoded === undefined) return undefined;
+  const notation = JSON.parse(encoded);
+
+  if (!Predicate.isString(notation)) return undefined;
+
+  const conflict = { table, notation, reason: problem.reason };
+
+  return problem.file === undefined ? conflict : { ...conflict, file: problem.file };
+};
+
 const startsWith = (long: ReadonlyArray<KeyToken>, short: ReadonlyArray<KeyToken>): boolean =>
   long.length > short.length && short.every((key, i) => keyId(key) === keyId(long[i] ?? key));
 
@@ -243,7 +264,22 @@ export function buildKeymap(
   }
 
   return {
-    bindings: used.flatMap((table) => entriesOf(table).map(({ binding }) => binding)),
+    bindings: used.flatMap((table) =>
+      entriesOf(table).map(({ binding, layer }) => ({
+        ...binding,
+        source:
+          layer === undefined
+            ? ("default" as const)
+            : layer.file === undefined
+              ? "config"
+              : "preset",
+      })),
+    ),
     problems,
+    conflicts: problems.flatMap((problem) => {
+      const conflict = conflictOf(problem);
+
+      return conflict === undefined ? [] : [conflict];
+    }),
   };
 }

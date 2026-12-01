@@ -165,6 +165,8 @@ function createTab(overrides: Partial<TabCallbacks> = {}, zoom?: ZoomStoreAccess
     isBookmarked: () => false,
     externalRequest: vi.fn(),
     fullscreenChange: vi.fn(),
+    settingsNavigation: () => true,
+    leftSettings: vi.fn(),
     connect: () => recordSends(host.sent),
     ...overrides,
   };
@@ -414,6 +416,40 @@ test("a tab closed by us does not report a death", async () => {
 
   expect(host.calls.close).toBe(1);
   expect(died).not.toHaveBeenCalled();
+});
+
+test("a duplicate settings navigation is refused before its document loads", () => {
+  const settingsNavigation = vi.fn(() => false);
+  const { host } = createTab({ settingsNavigation });
+
+  host.emit("did-start-navigation", EVENT, "kvist://settings", false, true);
+
+  expect(settingsNavigation).toHaveBeenCalledTimes(1);
+});
+
+test("leaving or closing settings ends its preview once", () => {
+  const leftSettings = vi.fn();
+  const { tab, host } = createTab({ leftSettings });
+
+  host.state.url = "kvist://settings";
+  host.emit("did-navigate", EVENT);
+  host.state.url = "https://next.example";
+  host.emit("did-navigate", EVENT);
+  tab.close();
+
+  expect(leftSettings).toHaveBeenCalledTimes(1);
+});
+
+test("a duplicate settings tab can close without ending the owner's preview", () => {
+  const leftSettings = vi.fn();
+  const { tab, host } = createTab({ leftSettings });
+
+  host.state.url = "kvist://settings";
+  host.emit("did-navigate", EVENT);
+  tab.suppressSettingsLeave();
+  tab.close();
+
+  expect(leftSettings).not.toHaveBeenCalled();
 });
 
 test("a closed tab does not reach through the view for its page", () => {

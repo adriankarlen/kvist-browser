@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Settings</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="kv-settings" aria-labelledby="kv-settings-title">
+      <header class="kv-settings__header">
+        <div>
+          <p class="kv-settings__path">kvist://settings</p>
+          <h1 id="kv-settings-title">Settings</h1>
+        </div>
+        <div class="kv-settings__state" id="save-state" role="status" aria-live="polite"></div>
+        <div class="kv-settings__actions">
+          <button id="revert" class="kv-settings__button" type="button">Revert</button>
+          <button id="save" class="kv-settings__button is-primary" type="button">Save</button>
+        </div>
+      </header>
+
+      <p id="error" class="kv-settings__error" role="alert"></p>
+
+      <section class="kv-settings__section" aria-labelledby="setup-title">
+        <h2 id="setup-title">Setup choices</h2>
+        <div id="setup-fields" class="kv-settings__fields"></div>
+      </section>
+
+      <section class="kv-settings__section" aria-labelledby="layout-title">
+        <h2 id="layout-title">Layout</h2>
+        <div id="layout-fields" class="kv-settings__table-wrap"></div>
+      </section>
+
+      <section class="kv-settings__section" aria-labelledby="tokens-title">
+        <div class="kv-settings__section-head">
+          <h2 id="tokens-title">Theme tokens</h2>
+          <label class="kv-settings__search">
+            <span>Filter</span>
+            <input id="token-filter" type="search" autocomplete="off" />
+          </label>
+        </div>
+        <p class="kv-settings__hint">Blank uses the recipe and your hand-written CSS.</p>
+        <div id="token-fields" class="kv-settings__tokens"></div>
+      </section>
+
+      <section class="kv-settings__section" aria-labelledby="keys-title">
+        <h2 id="keys-title">Key bindings</h2>
+        <div id="key-fields" class="kv-settings__table-wrap"></div>
+      </section>
+    </main>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

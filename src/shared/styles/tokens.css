@@ -353,6 +353,27 @@
     --kv-setup-button-radius: var(--kv-radius-control);
     --kv-setup-error-fg: var(--kv-color-danger);
 
+    --kv-settings-width: 110ch;
+    --kv-settings-bg: var(--kv-color-bg);
+    --kv-settings-fg: var(--kv-color-fg);
+    --kv-settings-muted-fg: var(--kv-color-fg-faint);
+    --kv-settings-heading-fg: var(--kv-color-accent);
+    --kv-settings-section-bg: var(--kv-panel-bg);
+    --kv-settings-section-border: var(--kv-panel-border);
+    --kv-settings-section-radius: var(--kv-panel-radius);
+    --kv-settings-section-shadow: var(--kv-panel-shadow);
+    --kv-settings-input-bg: var(--kv-color-bg-raised);
+    --kv-settings-input-fg: var(--kv-color-fg);
+    --kv-settings-input-border: var(--kv-panel-border);
+    --kv-settings-input-focus-border-color: var(--kv-color-accent);
+    --kv-settings-row-hover-bg: var(--kv-color-bg-raised);
+    --kv-settings-conflict-fg: var(--kv-color-danger);
+    --kv-settings-primary-bg: var(--kv-color-accent);
+    --kv-settings-primary-fg: var(--kv-color-on-accent);
+    --kv-settings-button-fg: var(--kv-color-fg-dim);
+    --kv-settings-button-hover-fg: var(--kv-color-accent);
+    --kv-settings-error-fg: var(--kv-color-danger);
+
     /* the candidate dropdown under a text input (command line, omnibox) */
     --kv-completion-bg: var(--kv-panel-bg);
     --kv-completion-border-color: var(--kv-border-color);
