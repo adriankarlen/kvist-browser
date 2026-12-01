@@ -6,7 +6,13 @@ test("settings render layout and token changes without losing unrelated config",
   const base = {
     ...DEFAULT_CONFIG,
     css: "/* mine */\n",
-    settings: { ...DEFAULT_SETTINGS },
+    settings: {
+      ...DEFAULT_SETTINGS,
+      layout: {
+        ...DEFAULT_SETTINGS.layout,
+        tabs: { ...DEFAULT_SETTINGS.layout.tabs, size: "30ch" },
+      },
+    },
   };
 
   const draft = {
@@ -19,7 +25,11 @@ test("settings render layout and token changes without losing unrelated config",
       searchUrl: DEFAULT_SETTINGS.searchUrl,
     },
     layout: {
-      tabs: { ...DEFAULT_SETTINGS.layout.tabs, region: "left" as const, size: null },
+      tabs: {
+        ...DEFAULT_SETTINGS.layout.tabs,
+        region: "left" as const,
+        size: "30ch",
+      },
       omnibox: { ...DEFAULT_SETTINGS.layout.omnibox, size: null },
       bookmarks: { ...DEFAULT_SETTINGS.layout.bookmarks, size: null },
       downloads: { ...DEFAULT_SETTINGS.layout.downloads, size: null },
@@ -43,6 +53,16 @@ test("settings render layout and token changes without losing unrelated config",
   expect(files.toml).toContain("size = '30ch'");
   expect(files.css).toContain("--kv-density: 0.85;");
   expect(files.css).toContain("/* mine */");
+
+  const resized = renderSettingsFiles(
+    { toml: "# mine\nadblock = false\n[layout.tabs]\nsize = '30ch'\n", css: base.css },
+    base,
+    { ...draft, layout: { ...draft.layout, tabs: { ...draft.layout.tabs, size: "40ch" } } },
+    { id: "tui", name: "TUI", description: "", inputMode: "vim", omnibox: "top", tabs: "top" },
+  );
+
+  expect(resized.toml).toContain("# mine\nadblock = false");
+  expect(resized.toml).toContain('size = "40ch"');
 });
 
 test("only same-origin settings requests are accepted", () => {

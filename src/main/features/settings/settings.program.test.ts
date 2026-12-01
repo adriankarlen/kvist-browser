@@ -56,8 +56,31 @@ describe("settings preview", () => {
     expect(update(Msg.cases.SettingsSaved.make({}), shown).msgs).toEqual([
       ConfigMsg.cases.PreviewEnded.make({ owner: "settings", saved: true }),
     ]);
-    expect(update(Msg.cases.SettingsReverted.make({}), shown).msgs).toEqual([
+    expect(update(Msg.cases.SettingsReverted.make({ revision: 3 }), shown).msgs).toEqual([
       ConfigMsg.cases.PreviewEnded.make({ owner: "settings", saved: false }),
     ]);
+  });
+
+  test("ending a later request advances the preview gate", () => {
+    const shown = update(
+      Msg.cases.SettingsPreviewLoaded.make({ revision: 1, draft, config: DEFAULT_CONFIG }),
+      init,
+    ).model;
+
+    const ended = update(Msg.cases.SettingsPageLeft.make({ revision: 4 }), shown);
+
+    const stale = update(
+      Msg.cases.SettingsPreviewLoaded.make({ revision: 4, draft, config: DEFAULT_CONFIG }),
+      ended.model,
+    );
+
+    const next = update(
+      Msg.cases.SettingsPreviewLoaded.make({ revision: 5, draft, config: DEFAULT_CONFIG }),
+      ended.model,
+    );
+
+    expect(ended.model).toMatchObject({ revision: 4, draft: null });
+    expect(stale.msgs).toEqual([]);
+    expect(next.model.revision).toBe(5);
   });
 });

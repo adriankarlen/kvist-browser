@@ -107,6 +107,7 @@ export class Tab {
 
   #title: string;
   #url: string;
+  #documentUrl: string;
   #favicon: string | null = null;
   #loading = true;
   /** Whether this tab currently has something typable focused. */
@@ -142,6 +143,7 @@ export class Tab {
     this.#zoom = zoom;
     this.#title = url;
     this.#url = url;
+    this.#documentUrl = url;
     this.#track();
   }
 
@@ -561,10 +563,14 @@ export class Tab {
     // retry of the same URL renders a new error page rather than a blank
     // view. Our own error page load must not clear it: the second of the two
     // fail events above may not have fired yet, and it must stay deduped.
-    webContents.on("did-start-navigation", (_event, url, _isInPlace, isMainFrame) => {
+    webContents.on("did-start-navigation", (event, url, _isInPlace, isMainFrame) => {
       if (!isMainFrame) return;
 
-      if (isSettingsUrl(url) && !this.#on.settingsNavigation()) return;
+      if (isSettingsUrl(url) && !this.#on.settingsNavigation()) {
+        event.preventDefault();
+
+        return;
+      }
 
       if (errorPageTarget(url) === null) this.#failedUrl = null;
     });
@@ -598,7 +604,9 @@ export class Tab {
     };
 
     webContents.on("did-navigate", () => {
-      const previous = this.#url;
+      const previous = this.#documentUrl;
+      const committed = webContents.getURL();
+      this.#documentUrl = committed;
       // The menu's document is gone, and with it the menu; only the stash
       // needs forgetting. No hide is sent — the new page never showed one.
       this.#menu = null;
@@ -613,10 +621,10 @@ export class Tab {
 
       trackUrl();
 
-      if (isSettingsUrl(previous) && !isSettingsUrl(this.#url) && !this.#settingsLeft) {
+      if (isSettingsUrl(previous) && !isSettingsUrl(committed) && !this.#settingsLeft) {
         this.#settingsLeft = true;
         this.#on.leftSettings();
-      } else if (isSettingsUrl(this.#url)) {
+      } else if (isSettingsUrl(committed)) {
         this.#settingsLeft = false;
       }
 

@@ -1,4 +1,5 @@
-import { Result, Schema } from "effect";
+import { Predicate, Result, Schema } from "effect";
+import { Toml } from "effect/encoding";
 import { DEFAULT_RECIPE, DEFAULT_SETTINGS, type UserConfig } from "../shared/config";
 import {
   readThemeOverrides,
@@ -17,6 +18,7 @@ import {
   type SetupOptions,
 } from "../shared/setup";
 import type { ParsedRecipe } from "./recipes";
+import { isTable } from "./toml-fields";
 import { SearchTemplate } from "./settings";
 
 /** What the wizard writes. No `css` means config.css is left alone. */
@@ -47,7 +49,8 @@ export const firstRunRecipe = (catalog: ReadonlyArray<string>): string =>
   catalog.includes(FIRST_RUN_RECIPE) ? FIRST_RUN_RECIPE : DEFAULT_RECIPE;
 
 const densityFor = (css: string, recipeCss: string): Density => {
-  const values = [...`${recipeCss}\n${css}`.matchAll(/--kv-density\s*:\s*([^;}]+)/g)];
+  const active = `${recipeCss}\n${css}`.replace(/\/\*[\s\S]*?\*\//g, "");
+  const values = [...active.matchAll(/--kv-density\s*:\s*([^;}]+)/g)];
   const last = values.at(-1)?.[1]?.trim();
 
   if (last === String(DENSITY_SCALE.compact)) return "compact";
@@ -176,6 +179,15 @@ export function editSetup(
 ): Result.Result<SetupFiles, string> {
   const edits: TomlEdit[] = [];
   const recipeChanged = choices.recipe !== previous.recipe;
+  const parsed = Toml.parse(source.toml);
+
+  const inputMode =
+    Result.isSuccess(parsed) && isTable(parsed.success.input)
+      ? parsed.success.input.mode
+      : undefined;
+
+  const engineOverride =
+    Predicate.isString(inputMode) && (inputMode === "vim" || inputMode === "standard");
 
   const region = (path: "omnibox" | "tabs", field: SetupChoices["omnibox"]) =>
     field === recipe[path] ? undefined : field;
@@ -189,7 +201,7 @@ export function editSetup(
     });
   }
 
-  if (choices.inputMode !== previous.inputMode) {
+  if ((recipeChanged && engineOverride) || choices.inputMode !== previous.inputMode) {
     edits.push({
       table: "input",
       key: "mode",

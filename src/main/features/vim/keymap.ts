@@ -162,9 +162,18 @@ const conflictOf = (problem: Problem): KeymapConflict | undefined => {
   const encoded = match?.[2];
 
   if (!Schema.is(KeyTableSchema)(table) || encoded === undefined) return undefined;
-  const notation = JSON.parse(encoded);
 
-  if (!Predicate.isString(notation)) return undefined;
+  let notation: string | undefined;
+
+  try {
+    const decoded = JSON.parse(encoded);
+
+    if (Predicate.isString(decoded)) notation = decoded;
+  } catch {
+    return undefined;
+  }
+
+  if (notation === undefined) return undefined;
 
   const conflict = { table, notation, reason: problem.reason };
 

@@ -106,6 +106,70 @@ function setAt(root: EditableTable, edit: TomlEdit): void {
   else table[edit.key] = edit.value;
 }
 
+type MultilineQuote = '"' | "'" | null;
+
+function advanceMultiline(line: string, initial: MultilineQuote) {
+  let multiline = initial;
+  let quoted: MultilineQuote = null;
+  let opened = false;
+
+  const triple = (index: number, quote: string): boolean =>
+    line.slice(index, index + 3) === quote.repeat(3);
+
+  for (let index = 0; index < line.length; index++) {
+    const char = line[index] ?? "";
+
+    if (multiline !== null) {
+      if (multiline === '"' && char === "\\") {
+        index++;
+        continue;
+      }
+
+      if (triple(index, multiline)) {
+        multiline = null;
+        index += 2;
+      }
+
+      continue;
+    }
+
+    if (quoted !== null) {
+      if (quoted === '"' && char === "\\") {
+        index++;
+        continue;
+      }
+
+      if (char === quoted) quoted = null;
+      continue;
+    }
+
+    if (char === "#") break;
+
+    if (char === '"' || char === "'") {
+      if (triple(index, char)) {
+        multiline = char;
+        opened = true;
+        index += 2;
+      } else {
+        quoted = char;
+      }
+    }
+  }
+
+  return { multiline, opened, inside: initial !== null };
+}
+
+function multilineLines(lines: ReadonlyArray<string>) {
+  let multiline: MultilineQuote = null;
+
+  return lines.map((line) => {
+    const scanned = advanceMultiline(line, multiline);
+    multiline = scanned.multiline;
+
+    return scanned;
+  });
+}
+
 function keyLine(key: string): RegExp {
   const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -126,9 +190,12 @@ function editText(source: string, { table, key, value }: TomlEdit): Result.Resul
   let inSection = table === undefined;
   let start = 0;
   let end = lines.length;
+  const multiline = multilineLines(lines);
 
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index] ?? "";
+
+    if (multiline[index]?.inside || multiline[index]?.opened) continue;
     const header = TOML_SECTION.exec(line)?.[1];
 
     if (header === undefined) continue;
@@ -148,11 +215,13 @@ function editText(source: string, { table, key, value }: TomlEdit): Result.Resul
   const pattern = keyLine(key);
 
   const found = inSection
-    ? lines
-        .slice(start, end)
-        .flatMap((line, offset) =>
-          pattern.test(line) || new RegExp(`^\\s*${key}\\s*=`).test(line) ? [start + offset] : [],
-        )
+    ? lines.slice(start, end).flatMap((line, offset) => {
+        const index = start + offset;
+        const rawAssignment = new RegExp(`^\\s*${key}\\s*=`).test(line);
+        const shown = !multiline[index]?.inside;
+
+        return shown && (pattern.test(line) || rawAssignment) ? [index] : [];
+      })
     : [];
 
   if (found.length > 1)
@@ -289,7 +358,7 @@ export function readThemeOverrides(source: string): Readonly<Record<string, stri
     /\/\* kvist:settings:start \*\/([\s\S]*?)\/\* kvist:settings:end \*\//,
   );
 
-  const body = match?.[1] ?? "";
+  const body = (match?.[1] ?? "").replace(/\/\*[\s\S]*?\*\//g, "");
 
   return Object.fromEntries(
     [...body.matchAll(/(--kv-[a-z0-9-]+)\s*:\s*([^;{}]+)\s*;/g)].map(([, name, value]) => [

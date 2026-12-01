@@ -62,7 +62,7 @@ export const interpret: Interpret<Msg, Cmd, never, ConfigFiles> = (cmd, dispatch
           dispatch(Msg.cases.SetupPreviewLoaded.make({ config, revision })),
         ),
         Effect.catchTag("SetupNotSaved", ({ reason }) =>
-          Effect.sync(() => dispatch(Msg.cases.SetupPreviewFailed.make({ reason }))),
+          Effect.sync(() => dispatch(Msg.cases.SetupPreviewFailed.make({ reason, revision }))),
         ),
       ),
     WriteSetup: (edit) =>

@@ -97,12 +97,23 @@ describe("setup", () => {
   });
 
   test("preview failures warn once and clear after the next successful preview", () => {
-    const failed = update(Msg.cases.SetupPreviewFailed.make({ reason: "bad TOML" }), opened());
+    const model = opened();
+
+    const failed = update(
+      Msg.cases.SetupPreviewFailed.make({ reason: "bad TOML", revision: model.revision }),
+      model,
+    );
 
     expect(failed.model.error).toBe("bad TOML");
     expect(failed.msgs).toHaveLength(1);
     expect(
-      update(Msg.cases.SetupPreviewFailed.make({ reason: "bad TOML" }), failed.model).msgs,
+      update(
+        Msg.cases.SetupPreviewFailed.make({
+          reason: "bad TOML",
+          revision: failed.model.revision,
+        }),
+        failed.model,
+      ).msgs,
     ).toEqual([]);
 
     const loaded = update(
@@ -114,6 +125,18 @@ describe("setup", () => {
     );
 
     expect(loaded.model.error).toBeNull();
+  });
+
+  test("stale preview failures leave the wizard unchanged", () => {
+    const model = opened();
+
+    const stale = update(
+      Msg.cases.SetupPreviewFailed.make({ reason: "old", revision: model.revision - 1 }),
+      model,
+    );
+
+    expect(stale.model).toBe(model);
+    expect(stale.msgs).toEqual([]);
   });
 
   test("a half-typed search URL still previews the rest", () => {

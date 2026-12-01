@@ -82,6 +82,16 @@ test("settings can add top-level fields around existing tables", () => {
   ).toBe('recipe = "modern"\n[input]\nmode="vim"\n');
 });
 
+test("headers and assignments inside multiline strings are not scanned", () => {
+  const source = 'note = """\n[input]\nmode = "wrong"\n"""\n[input]\nmode = "vim"\n';
+  const edited = withTomlEdits(source, [{ table: "input", key: "mode", value: "standard" }]);
+
+  expect(Result.getOrThrow(edited)).toBe(
+    'note = """\n[input]\nmode = "wrong"\n"""\n[input]\nmode = "standard"\n',
+  );
+  expect(Result.isFailure(withTomlEdits(source, [{ key: "note", value: "replace" }]))).toBe(true);
+});
+
 test("settings edits refuse TOML they cannot patch safely", () => {
   const result = withTomlEdits("recipe = '''\nmodern\n'''\n", [{ key: "recipe", value: "tui" }]);
 
@@ -103,6 +113,14 @@ test("theme overrides replace only the managed block", () => {
     "--kv-color-accent": "var(--mine)",
     "--kv-density": "0.85",
   });
+});
+
+test("managed token reads ignore commented declarations", () => {
+  expect(
+    readThemeOverrides(
+      "/* kvist:settings:start */\n:root {\n/* --kv-density: 1.2; */\n--kv-density: 0.85;\n}\n/* kvist:settings:end */",
+    ),
+  ).toEqual({ "--kv-density": "0.85" });
 });
 
 test("removing managed theme overrides preserves all outside whitespace", () => {

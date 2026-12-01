@@ -80,6 +80,15 @@ describe("firstRunRecipe", () => {
 });
 
 describe("activeSetupChoices", () => {
+  test("ignores commented density overrides", () => {
+    const compact = {
+      ...DEFAULT_CONFIG,
+      css: "/* --kv-density: 1.2; */ :root { --kv-density: 0.85; }",
+    };
+
+    expect(activeSetupChoices(compact).density).toBe("compact");
+  });
+
   test("prefills density from the active user or recipe CSS", () => {
     const compact = {
       ...DEFAULT_CONFIG,
@@ -196,6 +205,22 @@ describe("editSetup", () => {
       "# mine\nrecipe = 'tui'\nadblock = false\n[input]\nmode = 'mine'\n[layout.tabs]\nregion = \"left\"\nsize = '30ch'\n",
     );
     expect(Result.getOrThrow(changed).css).toContain("--kv-density: 0.85;");
+  });
+
+  test("a recipe change resets an engine override", () => {
+    const previous = defaultsFor("tui");
+
+    const changed = editSetup(
+      {
+        toml: "recipe = 'tui'\n[input]\nmode = 'vim'\n",
+        css: "",
+      },
+      { ...previous, recipe: "test", inputMode: "standard", tabs: "left" },
+      previous,
+      optionFor("test"),
+    );
+
+    expect(Result.getOrThrow(changed).toml).toBe('recipe = "test"\n[input]\n');
   });
 
   test("a recipe change with the same engine keeps a custom preset", () => {

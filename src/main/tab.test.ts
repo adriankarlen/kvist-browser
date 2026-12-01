@@ -420,11 +420,13 @@ test("a tab closed by us does not report a death", async () => {
 
 test("a duplicate settings navigation is refused before its document loads", () => {
   const settingsNavigation = vi.fn(() => false);
+  const preventDefault = vi.fn();
   const { host } = createTab({ settingsNavigation });
 
-  host.emit("did-start-navigation", EVENT, "kvist://settings", false, true);
+  host.emit("did-start-navigation", { preventDefault }, "kvist://settings", false, true);
 
   expect(settingsNavigation).toHaveBeenCalledTimes(1);
+  expect(preventDefault).toHaveBeenCalledTimes(1);
 });
 
 test("leaving or closing settings ends its preview once", () => {
@@ -438,6 +440,22 @@ test("leaving or closing settings ends its preview once", () => {
   tab.close();
 
   expect(leftSettings).toHaveBeenCalledTimes(1);
+});
+
+test("an error document replacing settings ends the settings preview", () => {
+  const leftSettings = vi.fn();
+  const { host } = createTab({ leftSettings });
+
+  host.state.url = "kvist://settings";
+  host.emit("did-navigate", EVENT);
+  host.state.url = formatErrorPageUrl({
+    code: 1,
+    description: "crash",
+    url: "kvist://settings",
+  });
+  host.emit("did-navigate", EVENT);
+
+  expect(leftSettings).toHaveBeenCalledOnce();
 });
 
 test("a duplicate settings tab can close without ending the owner's preview", () => {

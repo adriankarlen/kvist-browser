@@ -326,7 +326,9 @@ async function save(request: SettingsSaveRequest): Promise<SettingsSnapshot> {
       }),
     ),
   );
-  checkRequest(request.revision, true);
+  const latest = mainStore().get();
+
+  if (request.revision !== latest.settings.revision) return state();
   mainStore().dispatch(SettingsMsg.cases.SettingsSaved.make({}));
 
   const model = mainStore().get();
@@ -346,7 +348,7 @@ async function revert(request: SettingsRevertRequest): Promise<SettingsSnapshot>
   const model = mainStore().get();
 
   if (request.revision >= model.settings.revision)
-    mainStore().dispatch(SettingsMsg.cases.SettingsReverted.make({}));
+    mainStore().dispatch(SettingsMsg.cases.SettingsReverted.make({ revision: request.revision }));
 
   const result = await state();
 
@@ -366,7 +368,8 @@ export async function handleSettingsRequest(request: Request): Promise<Response>
 
     const path = new URL(request.url).pathname;
 
-    if (path === "/state" && request.method === "GET") return json(await state());
+    if (path === "/state" && (request.method === "GET" || request.method === "POST"))
+      return json(await state());
 
     if (request.headers.get("content-type")?.split(";")[0] !== "application/json")
       return json({ error: "application/json required" }, 415);

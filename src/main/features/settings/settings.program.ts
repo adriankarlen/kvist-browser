@@ -14,8 +14,8 @@ export const init: Model = { revision: 0, draft: null };
 export const Msg = Schema.TaggedUnion({
   SettingsPreviewLoaded: { revision: Schema.Int, draft: SettingsDraft, config: UserConfig },
   SettingsSaved: {},
-  SettingsReverted: {},
-  SettingsPageLeft: {},
+  SettingsReverted: { revision: Schema.Int },
+  SettingsPageLeft: { revision: Schema.Int },
 });
 
 export type Msg = typeof Msg.Type;
@@ -41,15 +41,15 @@ export function update(msg: Msg, model: Model): Result {
         [],
         [ConfigMsgs.cases.PreviewEnded.make({ owner, saved: true })],
       ),
-    SettingsReverted: () =>
+    SettingsReverted: ({ revision }) =>
       next(
-        { ...model, draft: null },
+        { revision: Math.max(model.revision, revision), draft: null },
         [],
         [ConfigMsgs.cases.PreviewEnded.make({ owner, saved: false })],
       ),
-    SettingsPageLeft: () =>
+    SettingsPageLeft: ({ revision }) =>
       next(
-        { ...model, draft: null },
+        { revision: Math.max(model.revision, revision), draft: null },
         [],
         [ConfigMsgs.cases.PreviewEnded.make({ owner, saved: false })],
       ),

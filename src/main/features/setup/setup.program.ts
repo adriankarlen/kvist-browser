@@ -36,7 +36,7 @@ export const Msg = Schema.TaggedUnion({
   SetupOptionsLoaded: { options: SetupOptions },
   SetupChoicesChanged: { choices: SetupChoices },
   SetupPreviewLoaded: { config: UserConfig, revision: Schema.Int },
-  SetupPreviewFailed: { reason: Schema.String },
+  SetupPreviewFailed: { reason: Schema.String, revision: Schema.Int },
   SetupFinished: { choices: SetupChoices },
   SetupSkipped: {},
   SetupCancelled: {},
@@ -174,8 +174,10 @@ export function update(msg: Msg, model: Model): Result {
             [ConfigMsgs.cases.PreviewLoaded.make({ owner: PREVIEW_OWNER, revision, config })],
           )
         : next(model),
-    SetupPreviewFailed: ({ reason }) =>
-      reason === model.error ? next(model) : next({ ...model, error: reason }, [], [warn(reason)]),
+    SetupPreviewFailed: ({ reason, revision }) =>
+      !model.open || model.saving || revision !== model.revision || reason === model.error
+        ? next(model)
+        : next({ ...model, error: reason }, [], [warn(reason)]),
     SetupFinished: ({ choices }) => save(model, choices),
     SetupSkipped: () => skip(model),
     SetupCancelled: () =>

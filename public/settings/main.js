@@ -16,6 +16,7 @@ let previewTimer;
 let savedRevision = 0;
 let latestPreview = 0;
 let styleRevision = 0;
+let saveDisabled = null;
 const setupTouched = new Set();
 
 const by = (tag, className, text) => {
@@ -121,6 +122,7 @@ function renderSetup() {
       }
 
       renderSetup();
+      renderLayout();
     },
   );
 
@@ -133,12 +135,14 @@ function renderSetup() {
     setupTouched.add("omnibox");
     draft.setup.omnibox = value;
     draft.layout.omnibox.region = value;
+    renderLayout();
   });
 
   const tabs = select(snapshot.options.tabsRegions, draft.setup.tabs, (value) => {
     setupTouched.add("tabs");
     draft.setup.tabs = value;
     draft.layout.tabs.region = value;
+    renderLayout();
   });
 
   const density = select(
@@ -185,21 +189,32 @@ function renderLayout() {
       if (option.id === "omnibox") {
         setupTouched.add("omnibox");
         draft.setup.omnibox = value;
+        renderSetup();
       } else if (option.id === "tabs") {
         setupTouched.add("tabs");
         draft.setup.tabs = value;
+        renderSetup();
       }
     });
 
+    region.setAttribute("aria-label", `${option.id} region`);
+
     const order = input(placement.order, (value) => (placement.order = value), "number");
+    order.setAttribute("aria-label", `${option.id} order`);
+
     const size = input(placement.size ?? "", (value) => (placement.size = value || null));
+    size.setAttribute("aria-label", `${option.id} size`);
+
     const visible = checkbox(placement.visible, (value) => (placement.visible = value));
+    visible.setAttribute("aria-label", `${option.id} visible`);
 
     const autohide = checkbox(
       placement.autohide,
       (value) => (placement.autohide = value),
       !option.autohide,
     );
+
+    autohide.setAttribute("aria-label", `${option.id} autohide`);
 
     for (const control of [region, order, size, visible, autohide])
       control.addEventListener("change", queuePreview);
@@ -353,13 +368,36 @@ function refreshStyle(revision) {
   link.addEventListener("load", refreshEffectiveTokens, { once: true });
 }
 
+function lockEditing(locked) {
+  if (locked) {
+    const controls = [
+      ...document.querySelectorAll(".kv-settings input, .kv-settings select, .kv-settings button"),
+    ];
+
+    saveDisabled = controls.map((control) => [control, control.disabled]);
+
+    for (const [control] of saveDisabled) control.disabled = true;
+
+    return;
+  }
+
+  if (saveDisabled === null) return;
+
+  for (const [control, disabled] of saveDisabled) control.disabled = disabled;
+  saveDisabled = null;
+}
+
 async function save() {
+  clearTimeout(previewTimer);
   ui.state.textContent = "Saving";
+  lockEditing(true);
 
   try {
     const next = await request("/save", { revision: latestPreview, draft });
+    saveDisabled = null;
     render(next);
   } catch (error) {
+    lockEditing(false);
     setError(error);
     ui.state.textContent = "Save failed";
   }
@@ -391,7 +429,7 @@ window.addEventListener("pagehide", () => {
 });
 
 try {
-  render(await request("/state"));
+  render(await request("/state", {}));
 } catch (error) {
   setError(error);
   ui.state.textContent = "Could not load";
