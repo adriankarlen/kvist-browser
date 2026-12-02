@@ -97,6 +97,15 @@ pnpm test          # vitest, via vp
 The toolchain is [Vite+](https://npmjs.com/package/vite-plus). `vp` is the
 entry point behind every script above.
 
+### Releasing
+
+Bump `version` in `package.json` and merge to `main`. The Release workflow
+builds Linux, macOS and Windows installers and opens a draft GitHub release
+for `v<version>`. Check the files, then publish the draft. Publishing creates
+the tag. A version with a suffix, like `1.0.0-beta.1`, becomes a pre-release.
+
+Pull requests that change packaging run the same builds without releasing.
+
 ## Keybindings
 
 Kvist has two key sets. Vim mode is the default and is described first.

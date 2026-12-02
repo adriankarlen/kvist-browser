@@ -1,15 +1,76 @@
 name: Release
 
+# A version bump in package.json on main builds every platform and opens a
+# draft release for v<version>. Pull requests that touch packaging only build,
+# so a broken installer shows up before it reaches main.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: [package.json]
+  pull_request:
+    paths:
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - vite.config.ts
+      - tools/package/**
+      - .github/workflows/release.yml
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  release:
-    name: Build (${{ matrix.os }})
+  version:
+    name: Check version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      tag: ${{ steps.check.outputs.tag }}
+      prerelease: ${{ steps.check.outputs.prerelease }}
+      release: ${{ steps.check.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - id: check
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::package.json version '$version' is not semver"
+            exit 1
+          fi
+          tag="v$version"
+
+          # A published release owns its tag, so an existing tag means this
+          # version already shipped. 0.0.0 is the unreleased placeholder.
+          release=true
+          if [ "$EVENT" = "pull_request" ] || [ "$version" = "0.0.0" ]; then
+            release=false
+          elif git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "::notice::$tag already exists; nothing to release"
+            release=false
+          fi
+
+          prerelease=false
+          [[ "$version" == *-* ]] && prerelease=true
+
+          {
+            echo "version=$version"
+            echo "tag=$tag"
+            echo "prerelease=$prerelease"
+            echo "release=$release"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build (${{ matrix.target }})
+    needs: version
+    if: needs.version.outputs.release == 'true' || github.event_name == 'pull_request'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -17,10 +78,13 @@ jobs:
         include:
           - os: ubuntu-latest
             target: linux
+            args: --linux --x64
           - os: macos-latest
             target: mac
+            args: --mac --arm64 --x64
           - os: windows-latest
             target: win
+            args: --win --x64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
@@ -29,29 +93,58 @@ jobs:
           node-version-file: ".node-version"
           cache: true
 
-      # `--publish never` keeps electron-builder from pushing artifacts
-      # anywhere on its own; the upload step below is the only place that
-      # talks to GitHub.
-      - run: pnpm exec electron-builder --${{ matrix.target }} --publish never
-        env:
-          # Code signing is intentionally a separate initiative; both
-          # platform vars stay unset so electron-builder produces unsigned
-          # artifacts. See the code-signing follow-up issue.
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # electron-builder shells out to rpmbuild for the .rpm target.
+      - if: matrix.target == 'linux'
+        run: sudo apt-get update && sudo apt-get install --yes rpm
+
+      - run: vp run build
+
+      - run: node tools/package/dist.ts ${{ matrix.args }}
 
       - uses: actions/upload-artifact@65462800fd760344dadc7f6f57c64b352c555d8a
         with:
-          name: kvist-${{ matrix.target }}-${{ github.ref_name }}
-          # electron-builder drops the unpacked dirs next to the artifacts;
-          # only the distributable files (dmg, zip, AppImage, deb, rpm,
-          # nsis exe) ship. `latest-*.yml` is the auto-updater manifest and
-          # is included for forward compatibility.
+          name: kvist-${{ matrix.target }}
           path: |
-            release/*.dmg
-            release/*.zip
-            release/*.AppImage
-            release/*.deb
-            release/*.rpm
-            release/*.exe
-            release/latest-*.yml
+            release/Kvist-*.dmg
+            release/Kvist-*.zip
+            release/Kvist-*.AppImage
+            release/Kvist-*.deb
+            release/Kvist-*.rpm
+            release/Kvist-*.exe
           if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Draft release
+    needs: [version, build]
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      # A draft has no tag until it is published, so a rerun finds the draft
+      # by name and replaces its files instead of opening a second one.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.version.outputs.tag }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/* --clobber
+          else
+            flags=()
+            [ "$PRERELEASE" = "true" ] && flags+=(--prerelease)
+            gh release create "$TAG" artifacts/* \
+              --draft \
+              --target "$GITHUB_SHA" \
+              --title "Kvist $VERSION" \
+              --generate-notes \
+              "${flags[@]}"
+          fi
