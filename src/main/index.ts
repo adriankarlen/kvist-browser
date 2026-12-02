@@ -20,7 +20,7 @@ import { StyleFiles } from "./services/style-files";
 import { ZoomRepo } from "./services/zoom-repo";
 import { disposeNow } from "./runtime";
 import { Effect, Exit, Stream } from "effect";
-import { NodeServices } from "@effect/platform-node";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 
 import { mainStore, runtime, useSync } from "./app/runtime";
 import { createWindow, library, loadSession, tabManagers, userStyles } from "./app/window";

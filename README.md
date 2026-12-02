@@ -86,15 +86,31 @@ pnpm install
 ```
 
 ```sh
-pnpm dev       # vite dev server + electron, with hot restart/reload
-pnpm build     # production build
-pnpm package   # build + electron-builder, platform installers under release/
-pnpm check     # format + lint + typecheck in one pass (--fix to autofix)
-pnpm test      # vitest, via vp
+pnpm dev           # vite dev server + electron, with hot restart/reload
+pnpm build         # production build
+pnpm package       # build + unpacked app under release/, for a quick try
+pnpm package:dist  # build + installers for this platform under release/
+pnpm check         # format + lint + typecheck in one pass (--fix to autofix)
+pnpm test          # vitest, via vp
 ```
 
 The toolchain is [Vite+](https://npmjs.com/package/vite-plus). `vp` is the
 entry point behind every script above.
+
+### Releasing
+
+Bump `version` in `package.json` and merge to `main`. The Release workflow
+builds Linux, macOS and Windows installers and opens a draft GitHub release
+for `v<version>`. Check the files, then publish the draft. Publishing creates
+the tag. A version with a suffix, like `1.0.0-beta.1`, becomes a pre-release.
+
+Pull requests that change the Release workflow or `tools/package/` run the
+same builds without releasing.
+
+The macOS app is signed ad hoc, without an Apple Developer ID. The first
+time you open it, macOS says it cannot verify the developer. Open
+**System Settings → Privacy & Security** and choose **Open Anyway**. Windows
+builds are not signed, so SmartScreen warns about them.
 
 ## Keybindings
 

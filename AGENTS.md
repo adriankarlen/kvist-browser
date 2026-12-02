@@ -19,6 +19,11 @@ subcommands. Two footguns:
 - `defineConfig` must be imported from `vite-plus`, not `vite`, because the
   `fmt` and `lint` config lives there.
 
+Workflow actions are pinned in `.github/workflows/actions.lock`, not by SHA in
+the workflow. After adding or changing a `uses:` line, run `gh actions-lock`
+(the `github/gh-actions-lock` extension). The Verify lockfile workflow fails
+when the two drift.
+
 ## Architecture
 
 **Read [`docs/architecture.md`](docs/architecture.md) first.** It is the

@@ -171,6 +171,11 @@ export default defineConfig({
               paths: [
                 { name: "node:fs", message: "Use FileSystem from effect." },
                 { name: "node:fs/promises", message: "Use FileSystem from effect." },
+                {
+                  name: "@effect/platform-node",
+                  message:
+                    "Import the module, like @effect/platform-node/NodeServices. The index loads NodeRedis, and the packaged app has no redis.",
+                },
               ],
             },
           ],
