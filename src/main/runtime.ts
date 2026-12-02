@@ -1,4 +1,4 @@
-import { NodeServices } from "@effect/platform-node";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect, Layer, Logger, ManagedRuntime } from "effect";
 
 const logging = Logger.layer([Logger.withLeveledConsole(Logger.formatSimple)]);
