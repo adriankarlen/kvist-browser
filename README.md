@@ -106,6 +106,11 @@ the tag. A version with a suffix, like `1.0.0-beta.1`, becomes a pre-release.
 
 Pull requests that change packaging run the same builds without releasing.
 
+The macOS app is signed ad hoc, without an Apple Developer ID. The first
+time you open it, macOS says it cannot verify the developer. Open
+**System Settings → Privacy & Security** and choose **Open Anyway**. Windows
+builds are not signed, so SmartScreen warns about them.
+
 ## Keybindings
 
 Kvist has two key sets. Vim mode is the default and is described first.
