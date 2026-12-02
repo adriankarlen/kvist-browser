@@ -124,7 +124,8 @@ jobs:
           merge-multiple: true
 
       # A draft has no tag until it is published, so a rerun finds the draft
-      # by name and replaces its files instead of opening a second one.
+      # by name and replaces its files instead of opening a second one. The
+      # draft moves to this commit, so publishing tags what was built.
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -133,6 +134,7 @@ jobs:
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
           if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --target "$GITHUB_SHA"
             gh release upload "$TAG" artifacts/* --clobber
           else
             flags=()
