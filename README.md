@@ -86,11 +86,12 @@ pnpm install
 ```
 
 ```sh
-pnpm dev       # vite dev server + electron, with hot restart/reload
-pnpm build     # production build
-pnpm package   # build + electron-builder, platform installers under release/
-pnpm check     # format + lint + typecheck in one pass (--fix to autofix)
-pnpm test      # vitest, via vp
+pnpm dev           # vite dev server + electron, with hot restart/reload
+pnpm build         # production build
+pnpm package       # build + unpacked app under release/, for a quick try
+pnpm package:dist  # build + installers for this platform under release/
+pnpm check         # format + lint + typecheck in one pass (--fix to autofix)
+pnpm test          # vitest, via vp
 ```
 
 The toolchain is [Vite+](https://npmjs.com/package/vite-plus). `vp` is the
