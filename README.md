@@ -104,7 +104,8 @@ builds Linux, macOS and Windows installers and opens a draft GitHub release
 for `v<version>`. Check the files, then publish the draft. Publishing creates
 the tag. A version with a suffix, like `1.0.0-beta.1`, becomes a pre-release.
 
-Pull requests that change packaging run the same builds without releasing.
+Pull requests that change the Release workflow or `tools/package/` run the
+same builds without releasing.
 
 The macOS app is signed ad hoc, without an Apple Developer ID. The first
 time you open it, macOS says it cannot verify the developer. Open

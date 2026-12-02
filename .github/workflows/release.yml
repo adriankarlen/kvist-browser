@@ -1,18 +1,14 @@
 name: Release
 
 # A version bump in package.json on main builds every platform and opens a
-# draft release for v<version>. Pull requests that touch packaging only build,
-# so a broken installer shows up before it reaches main.
+# draft release for v<version>. Pull requests that change this workflow or the
+# packaging script only build, so a broken release shows up before main.
 on:
   push:
     branches: [main]
     paths: [package.json]
   pull_request:
     paths:
-      - package.json
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
-      - vite.config.ts
       - tools/package/**
       - .github/workflows/release.yml
   workflow_dispatch:
