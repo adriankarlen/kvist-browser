@@ -11,6 +11,11 @@ export const InputMode = Schema.Literals(["vim", "standard"]);
 
 export type InputMode = typeof InputMode.Type;
 
+/** Light or dark chrome. `system` follows the OS. Every colorscheme carries both. */
+export const Appearance = Schema.Literals(["dark", "light", "system"]);
+
+export type Appearance = typeof Appearance.Type;
+
 /** A recipe's file name without `.css`. The charset also keeps it inside the recipes directory. */
 export const RecipeName = Schema.String.check(
   Schema.makeFilter((name: string) => /^[a-z0-9][a-z0-9-]*$/.test(name)),
@@ -19,6 +24,10 @@ export const RecipeName = Schema.String.check(
 export const Settings = Schema.Struct({
   /** The recipe in force, named by `recipe` in config.toml: the base look and defaults. */
   recipe: Schema.String,
+  /** The colorscheme in force: config.toml's, else the recipe's. Undefined leaves colours to the recipe. */
+  colorscheme: Schema.UndefinedOr(Schema.String),
+  /** Light or dark: config.toml's, else the recipe's. Undefined leaves `color-scheme` to the CSS. */
+  appearance: Schema.UndefinedOr(Appearance),
   homepage: Schema.String,
   /** Where a non-URL omnibox input goes; `{q}` is replaced with the encoded query. */
   searchUrl: Schema.String,
@@ -51,10 +60,20 @@ export const RecipeStyle = Schema.Struct({ name: Schema.String, css: Schema.Stri
 
 export type RecipeStyle = typeof RecipeStyle.Type;
 
+/** What goes in `@layer kvist.colorscheme`: the appearance's `color-scheme`, then the palette. */
+export const ColorschemeStyle = Schema.Struct({
+  name: Schema.UndefinedOr(Schema.String),
+  appearance: Schema.UndefinedOr(Appearance),
+  css: Schema.String,
+});
+
+export type ColorschemeStyle = typeof ColorschemeStyle.Type;
+
 export const UserConfig = Schema.Struct({
   /** Contents of config.css, injected unlayered so it outranks everything Kvist ships. */
   css: Schema.String,
   recipe: RecipeStyle,
+  colorscheme: ColorschemeStyle,
   settings: Settings,
 });
 

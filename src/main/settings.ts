@@ -7,7 +7,7 @@ import {
   type Problem,
   type Settings,
 } from "../shared/config";
-import { RecipeName } from "../shared/schema/config";
+import { Appearance, RecipeName } from "../shared/schema/config";
 import {
   ELEMENT_IDS,
   type ElementId,
@@ -271,6 +271,30 @@ export interface ParsedRecipeName {
   problems: Problem[];
 }
 
+type Colors = Pick<Settings, "colorscheme" | "appearance">;
+
+/** Top-level `colorscheme` and `appearance`, read the same way in config.toml and a recipe. */
+export function parseColors(root: Table, base: Colors, problems: Problem[]): Colors {
+  return {
+    colorscheme: read(
+      root.colorscheme,
+      "colorscheme",
+      RecipeName,
+      'not a colorscheme name: lowercase letters, digits and "-"',
+      base.colorscheme,
+      problems,
+    ),
+    appearance: read(
+      root.appearance,
+      "appearance",
+      Appearance,
+      `not one of ${quoted(Appearance.literals)}`,
+      base.appearance,
+      problems,
+    ),
+  };
+}
+
 /** The preset `[input] mode` names, with `[keys]` over it. */
 function parseKeys(
   root: Table,
@@ -340,6 +364,7 @@ export function parseSettings(
   const settings: Settings = {
     // Already resolved: `readRecipeName` reported a bad name, and an unknown one falls back.
     recipe: base.recipe,
+    ...parseColors(root, base, problems),
     homepage: read(root.homepage, "homepage", string, "not a string", base.homepage, problems),
     searchUrl: parseSearchUrl(root.search, base.searchUrl, problems),
     newtabLinks: parseLinks(newtab.links, base.newtabLinks, problems),

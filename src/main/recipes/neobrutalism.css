@@ -1,30 +1,9 @@
 /*
- * Flat bright fills, thick ink borders and hard offset shadows. Light is
- * cream; dark is graphite, with darker raised parts. The ink is near-black
- * in both, so bright fills always carry ink text and an ink edge.
+ * Flat bright fills, thick ink borders and hard offset shadows. Borders and
+ * shadows are drawn in `--kv-color-border` and `--kv-color-shadow`, which
+ * the riso colorscheme makes near-black ink.
  */
 :root {
-  color-scheme: light dark;
-
-  --kv-color-bg: light-dark(#fdf3dc, #2b2d36);
-  --kv-color-bg-raised: light-dark(#fffdf6, #1e2028);
-  --kv-color-bg-selected: light-dark(#ffb3cb, #ff8fb1);
-  --kv-color-bg-track: light-dark(#f0e2bd, #3b3e4a);
-
-  --kv-color-fg: light-dark(#111111, #eeebe3);
-  --kv-color-fg-dim: light-dark(#3a362e, #c9c5bb);
-  --kv-color-fg-faint: light-dark(#5c574c, #a09da6);
-
-  --kv-color-accent: light-dark(#ffcf1f, #ffd84d);
-  --kv-color-accent-alt: light-dark(#1f4fd8, #8fb0ff);
-  --kv-color-warning: light-dark(#a35a00, #ffb34d);
-  --kv-color-danger: light-dark(#c8173f, #ff7b95);
-
-  --kv-color-border: light-dark(#111111, #0e0f14);
-  --kv-color-on-accent: #111111;
-  --kv-color-shadow: light-dark(#111111, #0e0f14);
-  --kv-color-glint: transparent;
-
   --kv-font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   --kv-font-size: 14px;
   --kv-font-weight: 500;
@@ -115,8 +94,15 @@
   --kv-window-controls-display: flex;
 
   --kv-mode-border: 2px solid var(--kv-color-border);
-  --kv-mode-insert-bg: #8fb0ff;
-  --kv-mode-command-bg: light-dark(#ffb84d, #ffb34d);
+  /* Ink text needs a bright fill, so light mode lifts the role toward the page. */
+  --kv-mode-insert-bg: light-dark(
+    color-mix(in srgb, var(--kv-color-accent-alt) 50%, var(--kv-color-bg-raised)),
+    var(--kv-color-accent-alt)
+  );
+  --kv-mode-command-bg: light-dark(
+    color-mix(in srgb, var(--kv-color-warning) 50%, var(--kv-color-bg-raised)),
+    var(--kv-color-warning)
+  );
   --kv-mode-find-bg: var(--kv-mode-command-bg);
   --kv-mode-prompt-bg: var(--kv-mode-command-bg);
 

@@ -3,7 +3,7 @@
  * so the dropdown stays retheme-able. The view holds the list and its
  * shadow; the transparent document shows the page around them.
  */
-@layer kvist.reset, kvist.tokens, kvist.recipe, kvist.components;
+@layer kvist.reset, kvist.tokens, kvist.recipe, kvist.colorscheme, kvist.components;
 
 @import "../shared/styles/reset.css";
 @import "../shared/styles/tokens.css";

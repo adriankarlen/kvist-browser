@@ -100,7 +100,7 @@ export class TabViews {
     hooks.dispatch(Msg.cases.WindowResized.make({ rect: this.#windowRect() }));
   }
 
-  /** The context menu is themed like the chrome: `themeCss` is the recipe plus config.css. */
+  /** The context menu is themed like the chrome, from the same `themeCss`. */
   applyCss(themeCss: string): void {
     this.#menuCss = composeContextMenuCss(themeCss);
   }

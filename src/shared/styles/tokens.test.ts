@@ -27,7 +27,9 @@ const read = (...patterns: string[]): Promise<Source[]> =>
 
 const TOKENS = "src/shared/styles/tokens.css";
 const RECIPES = "src/main/recipes/";
+const COLORSCHEMES = "src/main/colorschemes/";
 const stylesheets = await read("src/**/*.css", "public/*/style.css");
+const recipeTomls = await read(`${RECIPES}*.toml`);
 const components = await read("src/**/*.svelte");
 const scripts = (await read("src/**/*.ts")).filter(({ path }) => !path.endsWith(".test.ts"));
 
@@ -35,6 +37,8 @@ test("the inventory found the stylesheets it checks", () => {
   expect(stylesheets.map(({ path }) => path)).toContain(TOKENS);
   expect(stylesheets.map(({ path }) => path)).toContain(`${RECIPES}tui.css`);
   expect(stylesheets.map(({ path }) => path)).toContain(`${RECIPES}modern.css`);
+  expect(stylesheets.map(({ path }) => path)).toContain(`${COLORSCHEMES}rose-pine.css`);
+  expect(recipeTomls.length).toBe(3);
   expect(components.length).toBeGreaterThan(0);
 });
 
@@ -67,11 +71,17 @@ function withoutVars(value: string): string {
   return rest.trim();
 }
 
-// A built-in recipe is token values, like tokens.css, so it may hold literals.
+// Built-in recipes and colorschemes are token values, like tokens.css, so they may hold literals.
 const isRecipe = (path: string): boolean => path.startsWith(RECIPES);
-const outsideTokens = stylesheets.filter(({ path }) => path !== TOKENS && !isRecipe(path));
+const isColorscheme = (path: string): boolean => path.startsWith(COLORSCHEMES);
 
-test("built-in recipes set only tokens tokens.css declares, and the colour scheme", () => {
+const outsideTokens = stylesheets.filter(
+  ({ path }) => path !== TOKENS && !isRecipe(path) && !isColorscheme(path),
+);
+
+const isPalette = (property: string): boolean => property.startsWith("--kv-color-");
+
+test("built-in recipes set only tokens tokens.css declares, and leave colours to colorschemes", () => {
   const tokens = stylesheets.find(({ path }) => path === TOKENS)?.text ?? "";
   const declared = new Set(declarations(tokens).map(([property]) => property));
 
@@ -79,7 +89,22 @@ test("built-in recipes set only tokens tokens.css declares, and the colour schem
     .filter(({ path }) => isRecipe(path))
     .flatMap(({ path, text }) =>
       declarations(text)
-        .filter(([property]) => property !== "color-scheme" && !declared.has(property))
+        .filter(
+          ([property]) =>
+            property === "color-scheme" || isPalette(property) || !declared.has(property),
+        )
+        .map(([property]) => `${path}: ${property}`),
+    );
+
+  expect(found).toEqual([]);
+});
+
+test("built-in colorschemes set only palette roles", () => {
+  const found = stylesheets
+    .filter(({ path }) => isColorscheme(path))
+    .flatMap(({ path, text }) =>
+      declarations(text)
+        .filter(([property]) => !isPalette(property))
         .map(([property]) => `${path}: ${property}`),
     );
 
@@ -106,9 +131,32 @@ const TUI = `${RECIPES}tui.css`;
 const MODERN = `${RECIPES}modern.css`;
 const NEOBRUTALISM = `${RECIPES}neobrutalism.css`;
 
-/** The tokens.css declarations with the recipe's laid over them. */
+const COLOR_SCHEME = { dark: "dark", light: "light", system: "light dark" } as const;
+
+/** A top-level string a recipe's TOML sets, like `colorscheme = "riso"`. */
+function recipeDefault(recipe: string, key: string): string | undefined {
+  const file = recipe.replace(/\.css$/, ".toml");
+  const toml = recipeTomls.find(({ path }) => path === file)?.text ?? "";
+
+  return new RegExp(`^${key}\\s*=\\s*"([^"]*)"`, "m").exec(toml)?.[1];
+}
+
+/** What the recipe's own colorscheme and appearance put in their layer. */
+function recipeColours(recipe: string): Map<string, string> {
+  const scheme = recipeDefault(recipe, "colorscheme");
+  const appearance = recipeDefault(recipe, "appearance");
+  const colours = new Map(scheme === undefined ? [] : declared(`${COLORSCHEMES}${scheme}.css`));
+
+  const colorScheme = Object.entries(COLOR_SCHEME).find(([name]) => name === appearance)?.[1];
+
+  if (colorScheme !== undefined) colours.set("color-scheme", colorScheme);
+
+  return colours;
+}
+
+/** The tokens.css declarations with the recipe's, then its colorscheme's, laid over them. */
 const effective = (recipe: string): Record<string, string> =>
-  Object.fromEntries(new Map([...declared(TOKENS), ...declared(recipe)]));
+  Object.fromEntries(new Map([...declared(TOKENS), ...declared(recipe), ...recipeColours(recipe)]));
 
 test("the tui recipe resolves to today's look", () => {
   expect(effective(TUI)).toMatchSnapshot();
@@ -122,9 +170,15 @@ test("the neobrutalism recipe resolves to the look it was reviewed with", () => 
   expect(effective(NEOBRUTALISM)).toMatchSnapshot();
 });
 
-test.each([TUI, MODERN, NEOBRUTALISM])("%s picks a value for every palette role", (recipe) => {
-  const isPalette = (property: string): boolean => property.startsWith("--kv-color-");
-  const pinned = new Set(declared(recipe).keys());
+test.each([TUI, MODERN, NEOBRUTALISM])("%s names a colorscheme and an appearance", (recipe) => {
+  expect(recipeDefault(recipe, "colorscheme")).toBeDefined();
+  expect(Object.keys(COLOR_SCHEME)).toContain(recipeDefault(recipe, "appearance"));
+});
+
+const colorschemes = stylesheets.filter(({ path }) => isColorscheme(path)).map(({ path }) => path);
+
+test.each(colorschemes)("%s picks a value for every palette role", (scheme) => {
+  const pinned = new Set(declared(scheme).keys());
 
   expect(
     [...declared(TOKENS).keys()].filter(isPalette).filter((role) => !pinned.has(role)),
@@ -186,7 +240,7 @@ test("every surface declares the same layer order", () => {
   for (const { path, order } of orders) {
     expect({ path, order }).toEqual({
       path,
-      order: "kvist.reset,kvist.tokens,kvist.recipe,kvist.components",
+      order: "kvist.reset,kvist.tokens,kvist.recipe,kvist.colorscheme,kvist.components",
     });
   }
 });

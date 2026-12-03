@@ -3,7 +3,7 @@
  * the wizard stays retheme-able. The document is transparent, and its
  * backdrop dims the page behind the panel.
  */
-@layer kvist.reset, kvist.tokens, kvist.recipe, kvist.components;
+@layer kvist.reset, kvist.tokens, kvist.recipe, kvist.colorscheme, kvist.components;
 
 @import "../shared/styles/reset.css";
 @import "../shared/styles/tokens.css";

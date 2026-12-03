@@ -142,6 +142,48 @@ test("a section written as something other than a table is reported once", () =>
   });
 });
 
+describe("colorscheme and appearance", () => {
+  const base: Settings = { ...DEFAULT_SETTINGS, colorscheme: "riso", appearance: "system" };
+
+  test("are unset when neither the file nor the recipe says", () => {
+    expect(settingsOf("").colorscheme).toBeUndefined();
+    expect(settingsOf("").appearance).toBeUndefined();
+  });
+
+  test("are the recipe's when the file says nothing", () => {
+    const { settings } = parseSettings("homepage = 'x'", base, base);
+
+    expect([settings.colorscheme, settings.appearance]).toEqual(["riso", "system"]);
+  });
+
+  test("config.toml wins over the recipe", () => {
+    const { settings } = parseSettings(
+      'colorscheme = "rose-pine"\nappearance = "light"',
+      base,
+      base,
+    );
+
+    expect([settings.colorscheme, settings.appearance]).toEqual(["rose-pine", "light"]);
+  });
+
+  test("a bad value is reported and the recipe's stands", () => {
+    const { settings, problems } = parseSettings(
+      'colorscheme = "../x"\nappearance = "dim"',
+      base,
+      base,
+    );
+
+    expect([settings.colorscheme, settings.appearance]).toEqual(["riso", "system"]);
+    expect(problems).toEqual([
+      {
+        field: "colorscheme",
+        reason: 'not a colorscheme name: lowercase letters, digits and "-"',
+      },
+      { field: "appearance", reason: 'not one of "dark", "light", "system"' },
+    ]);
+  });
+});
+
 describe("input mode", () => {
   test("is vim when the file says nothing", () => {
     expect(settingsOf("homepage = 'https://a.b'").inputMode).toBe("vim");

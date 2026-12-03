@@ -3,7 +3,7 @@
  * that loads before each document's own styles. The order is stated here
  * too, or this would make components the lowest layer.
  */
-@layer kvist.reset, kvist.tokens, kvist.recipe, kvist.components;
+@layer kvist.reset, kvist.tokens, kvist.recipe, kvist.colorscheme, kvist.components;
 
 /*
  * A glyph-styled recipe leaves .kv-icon unstyled, so the glyph renders as

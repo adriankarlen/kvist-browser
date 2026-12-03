@@ -140,16 +140,25 @@ test("separators only ever sit between sections", () => {
 test("the menu's CSS declares the layer order first and retargets the user's tokens at the shadow host", () => {
   const css = composeContextMenuCss(":root { --kv-color-accent: red; }");
 
-  expect(css.startsWith("@layer kvist.reset, kvist.tokens, kvist.recipe, kvist.components;")).toBe(
-    true,
-  );
+  expect(
+    css.startsWith(
+      "@layer kvist.reset, kvist.tokens, kvist.recipe, kvist.colorscheme, kvist.components;",
+    ),
+  ).toBe(true);
   expect(css.trimEnd().endsWith(":host { --kv-color-accent: red; }")).toBe(true);
 });
 
-test("a recipe reaches the menu in its layer, retargeted at the shadow host too", () => {
+test("a recipe and a colorscheme reach the menu in their layers, retargeted at the shadow host too", () => {
   const css = composeContextMenuCss(
-    themeCss({ css: "", recipe: { name: "x", css: ":root { --kv-density: 2; }" } }),
+    themeCss({
+      css: "",
+      recipe: { name: "x", css: ":root { --kv-density: 2; }" },
+      colorscheme: { name: "y", appearance: "light", css: ":root { --kv-color-bg: blue; }" },
+    }),
   );
 
   expect(css).toContain("@layer kvist.recipe {\n:host { --kv-density: 2; }\n}");
+  expect(css).toContain(
+    "@layer kvist.colorscheme {\n:host { color-scheme: light; }\n:host { --kv-color-bg: blue; }\n}",
+  );
 });

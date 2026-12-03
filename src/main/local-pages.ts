@@ -79,12 +79,12 @@ export function registerKvistScheme(): void {
 }
 
 /**
- * What the local pages take from the config: the recipe, the user's
- * stylesheet, and the clock and links the new tab page shows. Picked up on
+ * What the local pages take from the config: the recipe, the colorscheme,
+ * the user's stylesheet, and the clock and links the new tab page shows. Picked up on
  * the next page load.
  */
 export function applySettings(
-  config: Pick<UserConfig, "css" | "recipe"> & {
+  config: Pick<UserConfig, "css" | "recipe" | "colorscheme"> & {
     settings: Pick<Settings, "newtabLinks" | "newtabTimezone" | "searchUrl">;
   },
 ): void {
