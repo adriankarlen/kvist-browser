@@ -434,7 +434,15 @@ export function createWindow(saved: SessionState | null): void {
       summon: (text) => mainStore().dispatch(PaletteMsg.cases.PaletteSummoned.make({ text })),
     },
     {
-      choose: (name) => mainStore().dispatch(ConfigMsg.cases.RecipeChosen.make({ name })),
+      choose: (part, name) => {
+        const chosen = {
+          recipe: ConfigMsg.cases.RecipeChosen,
+          colorscheme: ConfigMsg.cases.ColorschemeChosen,
+          appearance: ConfigMsg.cases.AppearanceChosen,
+        }[part];
+
+        mainStore().dispatch(chosen.make({ name }));
+      },
     },
     {
       open: () => {

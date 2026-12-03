@@ -16,9 +16,13 @@ const binding = (notation: string, command: string): Binding => ({
 });
 
 const recipes = ["modern", "tui"];
+const colorschemes = ["riso", "rose-pine"];
 
 test("a loaded config is applied, and only published once it has been", () => {
-  const loaded = update(Msg.cases.ConfigLoaded.make({ config, problems: [], recipes }), init);
+  const loaded = update(
+    Msg.cases.ConfigLoaded.make({ config, problems: [], recipes, colorschemes }),
+    init,
+  );
 
   expect(loaded.model.current).toBeNull();
   expect(loaded.cmds).toEqual([Cmd.cases.ApplyConfig.make({ config })]);
@@ -33,7 +37,10 @@ test("the first problem is shown with a count, and the rest go to the log", () =
     { field: "config.toml", reason: "Expected a value at line 1, column 5" },
   ];
 
-  const { msgs, cmds } = update(Msg.cases.ConfigLoaded.make({ config, problems, recipes }), init);
+  const { msgs, cmds } = update(
+    Msg.cases.ConfigLoaded.make({ config, problems, recipes, colorschemes }),
+    init,
+  );
 
   expect(msgs).toEqual([
     MessagesMsg.cases.MessageShown.make({
@@ -91,6 +98,7 @@ test("a recipe problem names its own file", () => {
     Msg.cases.ConfigLoaded.make({
       config,
       recipes,
+      colorschemes,
       problems: [{ file: "recipes/x.toml", field: "input.mode", reason: "bad" }],
     }),
     init,
@@ -106,7 +114,8 @@ test("a recipe problem names its own file", () => {
 describe(":recipe", () => {
   const loaded = update(
     Msg.cases.ConfigApplied.make({ config }),
-    update(Msg.cases.ConfigLoaded.make({ config, problems: [], recipes }), init).model,
+    update(Msg.cases.ConfigLoaded.make({ config, problems: [], recipes, colorschemes }), init)
+      .model,
   ).model;
 
   const choose = (name: string | undefined) =>
@@ -162,12 +171,102 @@ describe(":recipe", () => {
   });
 });
 
+describe(":colorscheme and :appearance", () => {
+  const riso = {
+    ...config,
+    colorscheme: { name: "riso", appearance: "system" as const, css: "" },
+  };
+
+  const loaded = update(
+    Msg.cases.ConfigApplied.make({ config: riso }),
+    update(Msg.cases.ConfigLoaded.make({ config: riso, problems: [], recipes, colorschemes }), init)
+      .model,
+  ).model;
+
+  const shown = (text: string, level: "info" | "error") => [
+    MessagesMsg.cases.MessageShown.make({ message: { text, level } }),
+  ];
+
+  const colorscheme = (name: string | undefined, model = loaded) =>
+    update(Msg.cases.ColorschemeChosen.make({ name }), model);
+
+  const appearance = (name: string | undefined, model = loaded) =>
+    update(Msg.cases.AppearanceChosen.make({ name }), model);
+
+  test("with no name, say what is in force and what else there is", () => {
+    expect(colorscheme(undefined).msgs).toEqual(
+      shown("colorscheme riso (available: riso, rose-pine)", "info"),
+    );
+    expect(appearance(undefined).msgs).toEqual(
+      shown("appearance system (available: dark, light, system)", "info"),
+    );
+  });
+
+  test("an unknown name is refused with what exists, and nothing is written", () => {
+    expect(colorscheme("nope")).toMatchObject({
+      cmds: [],
+      msgs: shown("no colorscheme named nope (available: riso, rose-pine)", "error"),
+    });
+    expect(appearance("dim")).toMatchObject({
+      cmds: [],
+      msgs: shown("appearance dim is not one of dark, light, system", "error"),
+    });
+  });
+
+  test("the value in force is not written again", () => {
+    expect(colorscheme("riso").cmds).toEqual([]);
+    expect(appearance("system").cmds).toEqual([]);
+  });
+
+  test("another value is written to config.toml", () => {
+    expect(colorscheme("rose-pine").cmds).toEqual([
+      Cmd.cases.WriteTopLevel.make({ key: "colorscheme", value: "rose-pine" }),
+    ]);
+    expect(appearance("light").cmds).toEqual([
+      Cmd.cases.WriteTopLevel.make({ key: "appearance", value: "light" }),
+    ]);
+  });
+
+  test("a second choice before the first applies compares against the pending one", () => {
+    const pending = colorscheme("rose-pine").model;
+
+    expect(colorscheme("rose-pine", pending).cmds).toEqual([]);
+    expect(colorscheme("riso", pending).cmds).toEqual([
+      Cmd.cases.WriteTopLevel.make({ key: "colorscheme", value: "riso" }),
+    ]);
+  });
+
+  test("a pending value ends when it applies, or when the save fails", () => {
+    const pending = appearance("light", colorscheme("rose-pine").model).model;
+
+    const applied = update(
+      Msg.cases.ConfigApplied.make({
+        config: { ...riso, colorscheme: { ...riso.colorscheme, name: "rose-pine" } },
+      }),
+      pending,
+    );
+
+    expect(applied.model.pendingTopLevel).toEqual({ appearance: "light" });
+
+    const failed = update(
+      Msg.cases.SettingNotSaved.make({ key: "appearance", reason: "nope" }),
+      applied.model,
+    );
+
+    expect(failed.model.pendingTopLevel).toEqual({});
+    expect(failed.msgs).toEqual(shown("nope", "error"));
+  });
+});
+
 describe("preview", () => {
   const previewed = { ...config, recipe: { name: "test", css: ":root{}" } };
   const onDisk = { ...config, css: "/* saved */" };
   const apply = (c: typeof config) => Cmd.cases.ApplyConfig.make({ config: c });
 
-  const loaded = update(Msg.cases.ConfigLoaded.make({ config, problems: [], recipes }), init).model;
+  const loaded = update(
+    Msg.cases.ConfigLoaded.make({ config, problems: [], recipes, colorschemes }),
+    init,
+  ).model;
 
   const load = (owner = "test", revision = 1) =>
     Msg.cases.PreviewLoaded.make({ owner, revision, config: previewed });
@@ -182,7 +281,7 @@ describe("preview", () => {
     const shown = update(load(), loaded).model;
 
     const saved = update(
-      Msg.cases.ConfigLoaded.make({ config: onDisk, problems: [], recipes }),
+      Msg.cases.ConfigLoaded.make({ config: onDisk, problems: [], recipes, colorschemes }),
       shown,
     );
 
@@ -211,7 +310,7 @@ describe("preview", () => {
     expect(saved.cmds).toEqual([]);
 
     const reread = update(
-      Msg.cases.ConfigLoaded.make({ config: previewed, problems: [], recipes }),
+      Msg.cases.ConfigLoaded.make({ config: previewed, problems: [], recipes, colorschemes }),
       saved.model,
     );
 

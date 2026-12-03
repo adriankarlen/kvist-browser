@@ -20,9 +20,12 @@ export interface PaletteAccess {
   summon(text: string): void;
 }
 
-/** What `:recipe` hands its argument to: the config loop decides what the name means. */
-export interface RecipeAccess {
-  choose(name: string | undefined): void;
+/** What `:recipe`, `:colorscheme` and `:appearance` set. */
+export type ThemePart = "recipe" | "colorscheme" | "appearance";
+
+/** Where those commands hand their argument: the config loop decides what the name means. */
+export interface ThemeAccess {
+  choose(part: ThemePart, name: string | undefined): void;
 }
 
 export interface SetupAccess {
@@ -182,6 +185,14 @@ export interface Actions {
     /** Switch to the named recipe by writing it to config.toml; with no name, say which is in force. */
     use: Action;
   };
+  colorscheme: {
+    /** Switch colorscheme by writing it to config.toml; with no name, say which is in force. */
+    use: Action;
+  };
+  appearance: {
+    /** Set dark, light or system in config.toml; with no value, say which is in force. */
+    use: Action;
+  };
   bookmark: {
     /** Bookmark the active tab's URL, or remove every bookmark it already has. */
     toggle: Action;
@@ -225,7 +236,7 @@ export function createActions(
   quit: () => void,
   getSearchUrl: () => string,
   palette: PaletteAccess,
-  recipes: RecipeAccess,
+  theme: ThemeAccess,
   setup: SetupAccess,
   settings: SettingsAccess,
 ): Actions {
@@ -488,7 +499,13 @@ export function createActions(
       },
     },
     recipe: {
-      use: (arg) => recipes.choose(arg?.trim()),
+      use: (arg) => theme.choose("recipe", arg?.trim()),
+    },
+    colorscheme: {
+      use: (arg) => theme.choose("colorscheme", arg?.trim()),
+    },
+    appearance: {
+      use: (arg) => theme.choose("appearance", arg?.trim()),
     },
     bookmark: {
       toggle: () => {
