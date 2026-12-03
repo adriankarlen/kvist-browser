@@ -84,7 +84,7 @@ export const Msg = Schema.TaggedUnion({
   ColorschemeChosen: { name: Schema.UndefinedOr(Schema.String) },
   /** `:appearance [dark|light|system]`. No value asks which is in force. */
   AppearanceChosen: { name: Schema.UndefinedOr(Schema.String) },
-  SettingNotSaved: { key: TopLevelKey, reason: Schema.String },
+  SettingNotSaved: { key: TopLevelKey, value: Schema.String, reason: Schema.String },
   /** Applied in place of the files until `PreviewEnded`. Nothing is written. */
   PreviewLoaded: { owner: Schema.String, revision: Schema.Int, config: UserConfig },
   /** Back to what the files say: now, or once `saved` files have been read back. */
@@ -138,7 +138,10 @@ function report(lines: ReadonlyArray<string>, shown: (first: string) => string):
 /** Something a command picks by name from a known list, and writes to config.toml. */
 interface Choice {
   readonly noun: string;
+  /** What the chrome shows now, a preview included. Answers a bare command. */
   readonly active: string | undefined;
+  /** What config.toml says, or will once a pending write lands. Decides whether to write. */
+  readonly saved: string | undefined;
   readonly options: ReadonlyArray<string>;
   readonly unknown: (name: string) => string;
   readonly write: (name: string) => Result;
@@ -158,7 +161,7 @@ function choose(name: string | undefined, model: Model, choice: Choice): Result 
 
   if (!options.includes(name)) return next(model, [], [warn(choice.unknown(name))]);
 
-  if (name === active) return next(model, [], [say(`${noun} ${name} is already in use`)]);
+  if (name === choice.saved) return next(model, [], [say(`${noun} ${name} is already in use`)]);
 
   return choice.write(name);
 }
@@ -167,6 +170,7 @@ const chooseRecipe = (name: string | undefined, model: Model): Result =>
   choose(name, model, {
     noun: "recipe",
     active: model.pending ?? model.current?.recipe.name,
+    saved: model.pending ?? model.loaded?.recipe.name,
     options: model.recipes,
     unknown: (unknown) => `no recipe named ${unknown}`,
     write: (recipe) =>
@@ -182,6 +186,7 @@ const chooseColorscheme = (name: string | undefined, model: Model): Result =>
   choose(name, model, {
     noun: "colorscheme",
     active: model.pendingTopLevel.colorscheme ?? model.current?.colorscheme.name,
+    saved: model.pendingTopLevel.colorscheme ?? model.loaded?.colorscheme.name,
     options: model.colorschemes,
     unknown: (unknown) =>
       `no colorscheme named ${unknown} (available: ${model.colorschemes.join(", ")})`,
@@ -192,12 +197,13 @@ const chooseAppearance = (name: string | undefined, model: Model): Result =>
   choose(name, model, {
     noun: "appearance",
     active: model.pendingTopLevel.appearance ?? model.current?.colorscheme.appearance,
+    saved: model.pendingTopLevel.appearance ?? model.loaded?.colorscheme.appearance,
     options: Appearance.literals,
     unknown: (unknown) => `appearance ${unknown} is not one of ${Appearance.literals.join(", ")}`,
     write: (appearance) => writeTopLevel(model, "appearance", appearance),
   });
 
-/** Pending values the applied config now says, and so are no longer pending. */
+/** Pending values the loaded config now says, and so are no longer pending. */
 function settledTopLevel(model: Model, config: UserConfig): Model["pendingTopLevel"] {
   const applied: Record<TopLevelKey, string | undefined> = {
     colorscheme: config.colorscheme.name,
@@ -229,6 +235,9 @@ export function update(msg: Msg, model: Model): Result {
           recipes,
           colorschemes,
           loaded: config,
+          // Only a read of the file confirms a write; a preview applying does not.
+          pending: model.pending === config.recipe.name ? null : model.pending,
+          pendingTopLevel: settledTopLevel(model, config),
           problems,
           preview: showing ? model.preview : null,
         },
@@ -243,10 +252,8 @@ export function update(msg: Msg, model: Model): Result {
       const changed =
         before === undefined || before.inputMode !== scheme || !sameKeymap(before.keymap, keymap);
 
-      const pending = model.pending === config.recipe.name ? null : model.pending;
-
       return next(
-        { ...model, current: config, pending, pendingTopLevel: settledTopLevel(model, config) },
+        { ...model, current: config },
         [],
         changed ? [VimMsgs.cases.KeymapChanged.make({ scheme, keymap: keymap.bindings })] : [],
       );
@@ -264,10 +271,12 @@ export function update(msg: Msg, model: Model): Result {
     RecipeNotSaved: ({ reason }) => next({ ...model, pending: null }, [], [warn(reason)]),
     ColorschemeChosen: ({ name }) => chooseColorscheme(name, model),
     AppearanceChosen: ({ name }) => chooseAppearance(name, model),
-    SettingNotSaved: ({ key, reason }) => {
-      const { [key]: _dropped, ...pendingTopLevel } = model.pendingTopLevel;
+    SettingNotSaved: ({ key, value, reason }) => {
+      const { [key]: failed, ...rest } = model.pendingTopLevel;
+      // A newer choice queued behind the failed write is still pending.
+      const pendingTopLevel = failed === value ? rest : model.pendingTopLevel;
 
-      return next({ ...model, pendingTopLevel }, [], [warn(reason)]);
+      return next({ ...model, pendingTopLevel }, [], [warn(`${key} ${value}: ${reason}`)]);
     },
     PreviewLoaded: ({ owner, revision, config }) => {
       const current = model.preview;
