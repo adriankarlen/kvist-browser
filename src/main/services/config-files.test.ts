@@ -571,6 +571,19 @@ describe("ConfigFiles", () => {
     ),
   );
 
+  it.live("a recipe naming an unknown colorscheme offers none, as loading applies none", () =>
+    withDir(({ write }) =>
+      Effect.gen(function* () {
+        yield* write("recipes/test.css", "");
+        yield* write("recipes/test.toml", "format = 1\ncolorscheme = 'gone'");
+
+        const options = yield* Effect.flatMap(Effect.service(ConfigFiles), (f) => f.recipeOptions);
+
+        expect(options.find(({ id }) => id === "test")?.colorscheme).toBeUndefined();
+      }),
+    ),
+  );
+
   it.live("a recipe naming a user keymap offers that keymap's engine", () =>
     withDir(({ write }) =>
       Effect.gen(function* () {

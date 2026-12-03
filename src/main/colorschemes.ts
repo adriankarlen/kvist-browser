@@ -36,10 +36,26 @@ export const listUserColorschemes = (entries: ReadonlyArray<string>): UserFiles 
 export const colorschemeCatalog = (user: ReadonlyArray<string>): ReadonlyArray<string> =>
   catalog(user, BUILT_IN_COLORSCHEMES.keys());
 
+/**
+ * A recipe's pick as it applies: one that does not exist is no pick, so the
+ * recipe keeps its own colours. Loading and the setup options both follow this.
+ */
+export const recipeColorscheme = (
+  name: string | undefined,
+  user: ReadonlyArray<string>,
+): string | undefined =>
+  name !== undefined && (user.includes(name) || BUILT_IN_COLORSCHEMES.has(name)) ? name : undefined;
+
 export interface ResolvedColorscheme {
   /** Undefined leaves the colours to the recipe's own CSS. */
   readonly scheme: { readonly name: string; readonly origin: Origin } | undefined;
   readonly problems: ReadonlyArray<Problem>;
+}
+
+/** The pick in force, and whether config.toml itself names it. */
+export interface ChosenColorscheme {
+  readonly name: string | undefined;
+  readonly fromConfig: boolean;
 }
 
 /** The recipe's own pick, and the TOML file that named it. */
@@ -54,12 +70,12 @@ export interface RecipePick {
  * recipe name blames the recipe and picks nothing, so its CSS keeps its colours.
  */
 export function resolveColorscheme(
-  chosen: string | undefined,
+  chosen: ChosenColorscheme,
   recipe: RecipePick,
   user: ReadonlyArray<string>,
 ): ResolvedColorscheme {
-  if (chosen === undefined) return { scheme: undefined, problems: [] };
-  const fromRecipe = chosen === recipe.name;
+  if (chosen.name === undefined) return { scheme: undefined, problems: [] };
+  const fromRecipe = !chosen.fromConfig && chosen.name === recipe.name;
 
   const fallbacks: [string, ...string[]] =
     recipe.name === undefined || fromRecipe
@@ -68,7 +84,7 @@ export function resolveColorscheme(
 
   const { name, origin, problems } = resolveNamed(
     COLORSCHEMES,
-    chosen,
+    chosen.name,
     user,
     BUILT_IN_COLORSCHEMES,
     fallbacks,

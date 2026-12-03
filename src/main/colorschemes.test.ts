@@ -3,6 +3,7 @@ import {
   BUILT_IN_COLORSCHEMES,
   colorschemeCatalog,
   listUserColorschemes,
+  recipeColorscheme,
   resolveColorscheme,
 } from "./colorschemes";
 
@@ -34,25 +35,27 @@ describe("listUserColorschemes", () => {
 
 describe("resolveColorscheme", () => {
   const recipe = (name?: string) => ({ name, file: "recipes/x.toml" });
+  const config = (name: string | undefined) => ({ name, fromConfig: name !== undefined });
+  const inherited = (name: string) => ({ name, fromConfig: false });
 
   test("none chosen is none in force", () => {
-    expect(resolveColorscheme(undefined, recipe(), [])).toEqual({
+    expect(resolveColorscheme(config(undefined), recipe(), [])).toEqual({
       scheme: undefined,
       problems: [],
     });
   });
 
   test("a user colorscheme shadows a built-in one", () => {
-    expect(resolveColorscheme("violet", recipe(), ["violet"]).scheme?.origin).toBe("user");
-    expect(resolveColorscheme("violet", recipe(), []).scheme?.origin).toBe("builtin");
-    expect(resolveColorscheme("mine", recipe(), ["mine"])).toEqual({
+    expect(resolveColorscheme(config("violet"), recipe(), ["violet"]).scheme?.origin).toBe("user");
+    expect(resolveColorscheme(config("violet"), recipe(), []).scheme?.origin).toBe("builtin");
+    expect(resolveColorscheme(config("mine"), recipe(), ["mine"])).toEqual({
       scheme: { name: "mine", origin: "user" },
       problems: [],
     });
   });
 
   test("an unknown name from config.toml falls back to the recipe's pick, and lists what exists", () => {
-    expect(resolveColorscheme("nope", recipe("riso"), ["mine"])).toEqual({
+    expect(resolveColorscheme(config("nope"), recipe("riso"), ["mine"])).toEqual({
       scheme: { name: "riso", origin: "builtin" },
       problems: [
         {
@@ -64,12 +67,12 @@ describe("resolveColorscheme", () => {
   });
 
   test("with no usable recipe pick, an unknown name from config.toml falls back to rose-pine", () => {
-    expect(resolveColorscheme("nope", recipe(), []).scheme?.name).toBe("rose-pine");
-    expect(resolveColorscheme("nope", recipe("gone"), []).scheme?.name).toBe("rose-pine");
+    expect(resolveColorscheme(config("nope"), recipe(), []).scheme?.name).toBe("rose-pine");
+    expect(resolveColorscheme(config("nope"), recipe("gone"), []).scheme?.name).toBe("rose-pine");
   });
 
   test("an unknown name from the recipe blames the recipe, and leaves its colours alone", () => {
-    expect(resolveColorscheme("gone", recipe("gone"), [])).toEqual({
+    expect(resolveColorscheme(inherited("gone"), recipe("gone"), [])).toEqual({
       scheme: undefined,
       problems: [
         {
@@ -79,6 +82,19 @@ describe("resolveColorscheme", () => {
         },
       ],
     });
+  });
+
+  test("config.toml naming the recipe's unknown pick is still config.toml's problem", () => {
+    const { scheme, problems } = resolveColorscheme(config("gone"), recipe("gone"), []);
+
+    expect(scheme?.name).toBe("rose-pine");
+    expect(problems.map(({ file }) => file)).toEqual([undefined]);
+  });
+
+  test("a recipe's unknown pick is no pick; a known one stands", () => {
+    expect(recipeColorscheme("gone", [])).toBeUndefined();
+    expect(recipeColorscheme("mine", ["mine"])).toBe("mine");
+    expect(recipeColorscheme("riso", [])).toBe("riso");
   });
 
   test("the catalog names each colorscheme once", () => {

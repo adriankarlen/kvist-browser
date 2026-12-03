@@ -295,6 +295,14 @@ export function parseColors(root: Table, base: Colors, problems: Problem[]): Col
   };
 }
 
+/** Whether config.toml itself names this colorscheme, rather than leaving the recipe's. */
+export function namesColorscheme(source: string, name: string | undefined): boolean {
+  if (name === undefined || source.trim() === "") return false;
+  const parsed = Toml.parse(source);
+
+  return Result.isSuccess(parsed) && parsed.success.colorscheme === name;
+}
+
 /** The preset `[input] mode` names, with `[keys]` over it. */
 function parseKeys(
   root: Table,
