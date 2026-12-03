@@ -324,7 +324,8 @@ point: users retheme the chrome from `~/.config/kvist/config.css`.
   component. Reset and tokens live in `src/shared/styles/` — the local pages
   and the context menu are themed from them too, so they are shared, not
   renderer-owned.
-- Everything Kvist ships goes inside `@layer kvist.reset | tokens | recipe | components`.
+- Everything Kvist ships goes inside
+  `@layer kvist.reset | tokens | recipe | colorscheme | components`.
   User CSS is injected unlayered, which beats every layer regardless of
   specificity — so never rely on specificity to win, and never use
   `!important`.
@@ -337,6 +338,11 @@ point: users retheme the chrome from `~/.config/kvist/config.css`.
   literal border or shadow, an undeclared token, or a layer order that
   differs. Add a part token when a value is something a user might plausibly
   want to change.
+- **Recipes and colorschemes are separate.** A built-in recipe
+  (`src/main/recipes/`) sets no `--kv-color-*` and no `color-scheme`. Palettes
+  live in `src/main/colorschemes/`, and each sets every role, light and dark.
+  `appearance` becomes `color-scheme` in the colorscheme layer
+  (`themeCss`). `tokens.test.ts` enforces both rules.
 - The CSS build target keeps `light-dark()` native (`cssTarget` in
   `vite.config.ts`). The polyfill for older targets ignores a `color-scheme`
   set in `config.css`.
