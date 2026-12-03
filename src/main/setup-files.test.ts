@@ -297,6 +297,19 @@ describe("editSetup colours", () => {
     expect(Result.getOrThrow(backToRecipe).toml).toBe(source.toml);
   });
 
+  test("clearing a choice removes its override, even one that matches the recipe", () => {
+    const previous = defaultsFor("test");
+
+    const cleared = editSetup(
+      { toml: "recipe = 'test'\ncolorscheme = 'riso'\n", css: "" },
+      { ...previous, colorscheme: undefined },
+      previous,
+      optionFor("test"),
+    );
+
+    expect(Result.getOrThrow(cleared).toml).toBe("recipe = 'test'\n");
+  });
+
   test("a recipe change drops a colour override the new recipe already has", () => {
     const previous = defaultsFor("tui");
 
