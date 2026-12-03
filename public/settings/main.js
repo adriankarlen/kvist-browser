@@ -127,25 +127,22 @@ function input(value, onChange, type = "text") {
 const RECIPE_OWN = "";
 
 /**
- * A colour choice. "The recipe's own" sets the recipe's value, so the save
- * drops the key from config.toml and a later recipe change moves it again.
+ * A colour choice. "The recipe's own" clears the value, so the save removes
+ * the key from config.toml and a later recipe change moves it again. Nothing
+ * else depends on it, so the form is not rebuilt and focus stays put.
  */
 function colourSelect(key, values) {
-  const recipeValue = () =>
-    snapshot.options.recipes.find((item) => item.id === draft.setup.recipe)?.[key];
-
   const options = [{ value: RECIPE_OWN, label: "The recipe's own" }, ...values];
 
   return select(options, draft.setup[key] ?? RECIPE_OWN, (value) => {
     if (value === RECIPE_OWN) {
       setupTouched.delete(key);
-      draft.setup[key] = recipeValue();
+      // Undefined, not deleted: the key keeps its place, so isDirty's JSON compare stays fair.
+      draft.setup[key] = undefined;
     } else {
       setupTouched.add(key);
       draft.setup[key] = value;
     }
-
-    renderSetup();
   });
 }
 

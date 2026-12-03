@@ -155,14 +155,18 @@ describe(":recipe", () => {
     expect(update(Msg.cases.RecipeChosen.make({ name: "modern" }), pending).cmds).toEqual([]);
   });
 
-  test("the pending choice ends when it applies, or when the save fails", () => {
+  test("the pending choice ends when the file is read back, or when the save fails", () => {
     const pending = choose("modern").model;
     const modern = { ...config, recipe: { name: "modern", css: "" } };
 
-    expect(update(Msg.cases.ConfigApplied.make({ config }), pending).model.pending).toBe("modern");
-    expect(
-      update(Msg.cases.ConfigApplied.make({ config: modern }), pending).model.pending,
-    ).toBeNull();
+    const read = (c: typeof config) =>
+      Msg.cases.ConfigLoaded.make({ config: c, problems: [], recipes, colorschemes });
+
+    expect(update(read(config), pending).model.pending).toBe("modern");
+    expect(update(Msg.cases.ConfigApplied.make({ config: modern }), pending).model.pending).toBe(
+      "modern",
+    );
+    expect(update(read(modern), pending).model.pending).toBeNull();
 
     const failed = update(Msg.cases.RecipeNotSaved.make({ reason: "nope" }), pending);
 
@@ -236,25 +240,60 @@ describe(":colorscheme and :appearance", () => {
     ]);
   });
 
-  test("a pending value ends when it applies, or when the save fails", () => {
+  test("a pending value ends when the file is read back, or when the save fails", () => {
     const pending = appearance("light", colorscheme("rose-pine").model).model;
+    const rosePine = { ...riso, colorscheme: { ...riso.colorscheme, name: "rose-pine" } };
+
+    expect(
+      update(Msg.cases.ConfigApplied.make({ config: rosePine }), pending).model.pendingTopLevel,
+    ).toEqual({ colorscheme: "rose-pine", appearance: "light" });
 
     const applied = update(
-      Msg.cases.ConfigApplied.make({
-        config: { ...riso, colorscheme: { ...riso.colorscheme, name: "rose-pine" } },
-      }),
+      Msg.cases.ConfigLoaded.make({ config: rosePine, problems: [], recipes, colorschemes }),
       pending,
     );
 
     expect(applied.model.pendingTopLevel).toEqual({ appearance: "light" });
 
     const failed = update(
-      Msg.cases.SettingNotSaved.make({ key: "appearance", reason: "nope" }),
+      Msg.cases.SettingNotSaved.make({ key: "appearance", value: "light", reason: "nope" }),
       applied.model,
     );
 
     expect(failed.model.pendingTopLevel).toEqual({});
-    expect(failed.msgs).toEqual(shown("nope", "error"));
+    expect(failed.msgs).toEqual(shown("appearance light: nope", "error"));
+  });
+
+  test("a stale failure keeps the newer choice queued behind it pending", () => {
+    const pending = colorscheme("riso", colorscheme("rose-pine").model).model;
+
+    const failed = update(
+      Msg.cases.SettingNotSaved.make({ key: "colorscheme", value: "rose-pine", reason: "nope" }),
+      pending,
+    );
+
+    expect(failed.model.pendingTopLevel).toEqual({ colorscheme: "riso" });
+    expect(failed.cmds).toEqual([]);
+  });
+
+  test("during a preview, a choice compares against config.toml, not the preview", () => {
+    const previewed = { ...riso, colorscheme: { ...riso.colorscheme, name: "rose-pine" } };
+
+    const showing = update(
+      Msg.cases.ConfigApplied.make({ config: previewed }),
+      update(
+        Msg.cases.PreviewLoaded.make({ owner: "settings", revision: 1, config: previewed }),
+        loaded,
+      ).model,
+    ).model;
+
+    expect(colorscheme(undefined, showing).msgs).toEqual(
+      shown("colorscheme rose-pine (available: riso, rose-pine)", "info"),
+    );
+    expect(colorscheme("rose-pine", showing).cmds).toEqual([
+      Cmd.cases.WriteTopLevel.make({ key: "colorscheme", value: "rose-pine" }),
+    ]);
+    expect(colorscheme("riso", showing).cmds).toEqual([]);
   });
 });
 

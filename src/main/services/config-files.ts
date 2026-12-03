@@ -20,6 +20,7 @@ import {
   colorschemeFile,
   BUILT_IN_COLORSCHEMES,
   listUserColorschemes,
+  recipeColorscheme,
   resolveColorscheme,
 } from "../colorschemes";
 import { withRecipe, withTomlEdits } from "../config-edit";
@@ -34,7 +35,7 @@ import {
   resolveRecipe,
   type RecipeSource,
 } from "../recipes";
-import { BASE_SETTINGS, parseSettings, readRecipeName } from "../settings";
+import { BASE_SETTINGS, namesColorscheme, parseSettings, readRecipeName } from "../settings";
 import { recipeOption, type SetupFiles, type SetupSource } from "../setup-files";
 
 const CSS_FILE = "config.css";
@@ -229,7 +230,10 @@ export class ConfigFiles extends Context.Service<
             const schemes = listUserColorschemes(yield* listColorschemes);
 
             const { scheme, problems: schemeProblems } = resolveColorscheme(
-              parsed.settings.colorscheme,
+              {
+                name: parsed.settings.colorscheme,
+                fromConfig: namesColorscheme(toml, parsed.settings.colorscheme),
+              },
               { name: recipe.base.colorscheme, file: recipeFile(resolved.name, "toml") },
               schemes.names,
             );
@@ -420,6 +424,7 @@ export class ConfigFiles extends Context.Service<
         const recipeOptions = Effect.gen(function* () {
           const user = listUserRecipes(yield* listRecipes);
           const keymaps = yield* readKeymaps;
+          const schemes = listUserColorschemes(yield* listColorschemes).names;
 
           return yield* Effect.forEach(recipeCatalog(user.names), (name) => {
             const { origin } = resolveRecipe(name, user.names);
@@ -429,8 +434,11 @@ export class ConfigFiles extends Context.Service<
               // A recipe naming a user preset runs on that preset's engine.
               const preset = keymaps.presets.get(recipe.base.keymap.name);
 
-              const base =
-                preset === undefined ? recipe.base : { ...recipe.base, inputMode: preset.engine };
+              const base = {
+                ...recipe.base,
+                colorscheme: recipeColorscheme(recipe.base.colorscheme, schemes),
+                inputMode: preset?.engine ?? recipe.base.inputMode,
+              };
 
               return recipeOption(name, { ...recipe, base });
             });
