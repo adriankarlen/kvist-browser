@@ -6,6 +6,8 @@ import { init, Msg, update } from "./settings.program";
 const draft = {
   setup: {
     recipe: "tui",
+    colorscheme: undefined,
+    appearance: undefined,
     inputMode: "vim" as const,
     omnibox: "top" as const,
     tabs: "top" as const,

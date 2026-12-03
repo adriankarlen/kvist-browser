@@ -124,6 +124,31 @@ function input(value, onChange, type = "text") {
   return control;
 }
 
+const RECIPE_OWN = "";
+
+/**
+ * A colour choice. "The recipe's own" sets the recipe's value, so the save
+ * drops the key from config.toml and a later recipe change moves it again.
+ */
+function colourSelect(key, values) {
+  const recipeValue = () =>
+    snapshot.options.recipes.find((item) => item.id === draft.setup.recipe)?.[key];
+
+  const options = [{ value: RECIPE_OWN, label: "The recipe's own" }, ...values];
+
+  return select(options, draft.setup[key] ?? RECIPE_OWN, (value) => {
+    if (value === RECIPE_OWN) {
+      setupTouched.delete(key);
+      draft.setup[key] = recipeValue();
+    } else {
+      setupTouched.add(key);
+      draft.setup[key] = value;
+    }
+
+    renderSetup();
+  });
+}
+
 function renderSetup() {
   ui.setup.replaceChildren();
 
@@ -137,6 +162,10 @@ function renderSetup() {
       if (chosen === undefined) return;
 
       if (!setupTouched.has("inputMode")) draft.setup.inputMode = chosen.inputMode;
+
+      if (!setupTouched.has("colorscheme")) draft.setup.colorscheme = chosen.colorscheme;
+
+      if (!setupTouched.has("appearance")) draft.setup.appearance = chosen.appearance;
 
       if (!setupTouched.has("omnibox")) {
         draft.setup.omnibox = chosen.omnibox;
@@ -152,6 +181,14 @@ function renderSetup() {
       renderLayout();
     },
   );
+
+  const colorscheme = colourSelect("colorscheme", snapshot.options.colorschemes);
+
+  const appearance = colourSelect("appearance", [
+    { value: "system", label: "System" },
+    { value: "dark", label: "Dark" },
+    { value: "light", label: "Light" },
+  ]);
 
   const inputMode = select(["vim", "standard"], draft.setup.inputMode, (value) => {
     setupTouched.add("inputMode");
@@ -180,12 +217,14 @@ function renderSetup() {
 
   const search = input(draft.setup.searchUrl, (value) => (draft.setup.searchUrl = value));
 
-  for (const node of [recipe, inputMode, omnibox, tabs, density, search])
+  for (const node of [recipe, colorscheme, appearance, inputMode, omnibox, tabs, density, search])
     node.addEventListener("change", queuePreview);
   search.addEventListener("input", queuePreview);
 
   ui.setup.append(
     field("Recipe", recipe),
+    field("Colorscheme", colorscheme),
+    field("Appearance", appearance),
     field("Keys", inputMode),
     field("URL bar", omnibox),
     field("Tabs", tabs),

@@ -43,12 +43,16 @@ export const interpret: Interpret<Msg, Cmd, never, ConfigFiles> = (cmd, dispatch
   Cmd.match(cmd, {
     LoadSetupOptions: ({ active }) =>
       Effect.flatMap(Effect.service(ConfigFiles), (files) =>
-        Effect.all({ recipes: files.recipeOptions, cssExists: files.cssExists }),
+        Effect.all({
+          recipes: files.recipeOptions,
+          colorschemes: files.colorschemeOptions,
+          cssExists: files.cssExists,
+        }),
       ).pipe(
-        Effect.map(({ recipes, cssExists }) =>
+        Effect.map(({ recipes, colorschemes, cssExists }) =>
           dispatch(
             Msg.cases.SetupOptionsLoaded.make({
-              options: setupOptions(recipes, cssExists, active),
+              options: setupOptions(recipes, colorschemes, cssExists, active),
             }),
           ),
         ),

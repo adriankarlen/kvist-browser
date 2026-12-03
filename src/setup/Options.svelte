@@ -12,7 +12,8 @@
     name: string;
     legend: string;
     choices: ReadonlyArray<Choice<V>>;
-    value: V;
+    /** Undefined checks nothing: the recipe's own value, which no choice names. */
+    value: V | undefined;
     disabled?: boolean;
     onpick: (value: V) => void;
   } = $props();

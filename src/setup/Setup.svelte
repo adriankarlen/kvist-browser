@@ -4,6 +4,10 @@
   import { SEARCH_ENGINES, type SetupChoices, type SetupOptions } from "../shared/setup";
   import Options from "./Options.svelte";
   import {
+    APPEARANCE_CHOICES,
+    appearanceLabel,
+    colorschemeChoices,
+    colorschemeLabel,
     DENSITY_CHOICES,
     INPUT_MODES,
     regionLabel,
@@ -111,8 +115,8 @@
       <div class="kv-setup__body" {@attach focusFirst}>
         {#if step === "recipe"}
           <p class="kv-setup__intro">
-            A recipe sets the whole look. Everything after this starts from it, and the chrome
-            around this box shows each choice as you make it.
+            A recipe sets the shape and style. Everything after this starts from it, and the
+            chrome around this box shows each choice as you make it.
           </p>
           <Options
             name="recipe"
@@ -121,6 +125,26 @@
             disabled={model.saving}
             value={choices.recipe}
             onpick={(id) => send(Msg.cases.RecipePicked.make({ id }))}
+          />
+        {:else if step === "colors"}
+          <p class="kv-setup__intro">
+            Colours are separate from the recipe, so any colorscheme works with any look.
+          </p>
+          <Options
+            name="colorscheme"
+            legend="Colorscheme"
+            choices={colorschemeChoices(options.colorschemes)}
+            disabled={model.saving}
+            value={choices.colorscheme}
+            onpick={(id) => send(Msg.cases.ColorschemePicked.make({ id }))}
+          />
+          <Options
+            name="appearance"
+            legend="Appearance"
+            choices={APPEARANCE_CHOICES}
+            disabled={model.saving}
+            value={choices.appearance}
+            onpick={(appearance) => send(Msg.cases.AppearancePicked.make({ appearance }))}
           />
         {:else if step === "input"}
           <Options
@@ -192,6 +216,8 @@
           <dl class="kv-setup__summary">
             <dt>Recipe</dt>
             <dd>{recipeName}</dd>
+            <dt>Colours</dt>
+            <dd>{colorschemeLabel(choices.colorscheme)}, {appearanceLabel(choices.appearance)}</dd>
             <dt>Keys</dt>
             <dd>{choices.inputMode === "vim" ? "Vim" : "Standard"}</dd>
             <dt>URL bar</dt>

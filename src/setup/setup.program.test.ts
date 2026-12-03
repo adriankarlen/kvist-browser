@@ -7,6 +7,8 @@ const options: SetupOptions = {
   mode: "first-run",
   choices: {
     recipe: "tui",
+    colorscheme: "rose-pine",
+    appearance: "dark",
     inputMode: "vim",
     omnibox: "top",
     tabs: "top",
@@ -18,12 +20,24 @@ const options: SetupOptions = {
       id: "test",
       name: "Test",
       description: "",
+      colorscheme: "riso",
+      appearance: "system",
       inputMode: "standard",
       omnibox: "top",
       tabs: "left",
     },
-    { id: "tui", name: "tui", description: "", inputMode: "vim", omnibox: "top", tabs: "top" },
+    {
+      id: "tui",
+      name: "tui",
+      description: "",
+      colorscheme: "rose-pine",
+      appearance: "dark",
+      inputMode: "vim",
+      omnibox: "top",
+      tabs: "top",
+    },
   ],
+  colorschemes: ["riso", "rose-pine"],
   omniboxRegions: ["top", "floating"],
   tabsRegions: ["top", "bottom", "left", "right"],
   densityAvailable: true,
@@ -64,10 +78,31 @@ describe("setup wizard", () => {
 
     expect(model.choices).toMatchObject({
       recipe: "test",
+      colorscheme: "riso",
+      appearance: "system",
       inputMode: "standard",
       tabs: "left",
       omnibox: "floating",
     });
+  });
+
+  test("colours come second, and a picked colour stays through a recipe change", () => {
+    const atColors = run(open(), nextStep).model;
+
+    expect(stepOf(atColors)).toBe("colors");
+
+    const { model } = run(
+      atColors,
+      Msg.cases.AppearancePicked.make({ appearance: "light" }),
+      back,
+      Msg.cases.RecipePicked.make({ id: "test" }),
+    );
+
+    expect(model.choices).toMatchObject({ colorscheme: "riso", appearance: "light" });
+
+    const picked = run(model, Msg.cases.ColorschemePicked.make({ id: "rose-pine" }));
+
+    expect(picked.model.choices?.colorscheme).toBe("rose-pine");
   });
 
   test("every change is sent to main to preview", () => {
@@ -96,7 +131,7 @@ describe("setup wizard", () => {
   });
 
   test("Next on the last step finishes with the choices", () => {
-    const { model, cmds } = run(open(), nextStep, nextStep, nextStep, nextStep, nextStep);
+    const { model, cmds } = run(open(), ...Array.from({ length: 6 }, () => nextStep));
 
     expect(stepOf(model)).toBe("done");
 
@@ -111,7 +146,7 @@ describe("setup wizard", () => {
   });
 
   test("a custom search URL without {q} holds Next back and says why", () => {
-    const atSearch = run(open(), nextStep, nextStep, nextStep, nextStep).model;
+    const atSearch = run(open(), ...Array.from({ length: 5 }, () => nextStep)).model;
 
     expect(stepOf(atSearch)).toBe("search");
 
@@ -148,8 +183,8 @@ describe("setup wizard", () => {
   });
 
   test("nothing finishes, skips, goes back or changes while a save is in flight", () => {
-    const atInput = run(open(), nextStep).model;
-    const saving = run(atInput, Msg.cases.Status.make({ saving: true, error: undefined })).model;
+    const atColors = run(open(), nextStep).model;
+    const saving = run(atColors, Msg.cases.Status.make({ saving: true, error: undefined })).model;
 
     const after = run(
       saving,

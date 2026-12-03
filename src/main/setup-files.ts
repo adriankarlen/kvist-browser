@@ -38,6 +38,8 @@ export function recipeOption(id: string, recipe: ParsedRecipe): RecipeOption {
     id,
     name: recipe.meta.name ?? id,
     description: recipe.meta.description ?? "",
+    colorscheme: recipe.base.colorscheme,
+    appearance: recipe.base.appearance,
     inputMode: recipe.base.inputMode,
     omnibox: recipe.base.layout.omnibox.region,
     tabs: recipe.base.layout.tabs.region,
@@ -66,6 +68,8 @@ export function activeSetupChoices(config: UserConfig): SetupChoices {
 
   return {
     recipe: config.recipe.name,
+    colorscheme: config.colorscheme.name,
+    appearance: config.colorscheme.appearance,
     inputMode: settings.inputMode,
     omnibox: settings.layout.omnibox.region,
     tabs: settings.layout.tabs.region,
@@ -76,6 +80,7 @@ export function activeSetupChoices(config: UserConfig): SetupChoices {
 
 export function setupOptions(
   recipes: ReadonlyArray<RecipeOption>,
+  colorschemes: ReadonlyArray<string>,
   cssExists: boolean,
   active?: SetupChoices,
 ): SetupOptions {
@@ -99,6 +104,7 @@ export function setupOptions(
     mode: active === undefined ? "first-run" : "reopen",
     choices,
     recipes,
+    colorschemes,
     omniboxRegions: SUPPORT.omnibox.regions,
     tabsRegions: SUPPORT.tabs.regions,
     densityAvailable: active !== undefined || !cssExists,
@@ -111,6 +117,9 @@ export const isSearchUrl = Schema.is(SearchTemplate);
 export function choicesProblem(choices: SetupChoices, options: SetupOptions): string | undefined {
   if (!options.recipes.some((recipe) => recipe.id === choices.recipe))
     return `no recipe named ${choices.recipe}`;
+
+  if (choices.colorscheme !== undefined && !options.colorschemes.includes(choices.colorscheme))
+    return `no colorscheme named ${choices.colorscheme}`;
 
   if (!options.omniboxRegions.includes(choices.omnibox))
     return `the URL bar cannot go ${choices.omnibox}`;
@@ -144,6 +153,12 @@ export function renderSetup(
   cssExists: boolean,
 ): SetupFiles {
   const top = [TOML_HEADER, `recipe = ${tomlString(choices.recipe)}`];
+
+  if (choices.colorscheme !== undefined && choices.colorscheme !== recipe.colorscheme)
+    top.push(`colorscheme = ${tomlString(choices.colorscheme)}`);
+
+  if (choices.appearance !== undefined && choices.appearance !== recipe.appearance)
+    top.push(`appearance = ${tomlString(choices.appearance)}`);
 
   if (choices.searchUrl !== DEFAULT_SETTINGS.searchUrl)
     top.push(`search = ${tomlString(choices.searchUrl)}`);
@@ -193,6 +208,15 @@ export function editSetup(
     field === recipe[path] ? undefined : field;
 
   if (recipeChanged) edits.push({ key: "recipe", value: choices.recipe });
+
+  const own = <K extends "colorscheme" | "appearance">(key: K) =>
+    choices[key] === recipe[key] ? undefined : choices[key];
+
+  if (recipeChanged || choices.colorscheme !== previous.colorscheme)
+    edits.push({ key: "colorscheme", value: own("colorscheme") });
+
+  if (recipeChanged || choices.appearance !== previous.appearance)
+    edits.push({ key: "appearance", value: own("appearance") });
 
   if (choices.searchUrl !== previous.searchUrl) {
     edits.push({

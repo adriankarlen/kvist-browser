@@ -8,6 +8,7 @@ const request = {
   draft: {
     setup: {
       recipe: "tui",
+      colorscheme: "rose-pine",
       inputMode: "vim",
       omnibox: "top",
       tabs: "top",
