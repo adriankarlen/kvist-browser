@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { InputMode } from "./config";
+import { Appearance, InputMode } from "./config";
 import { Region } from "./layout";
 
 /** How tightly the chrome is packed. Written to config.css as `--kv-density`. */
@@ -14,6 +14,10 @@ export type SetupMode = typeof SetupMode.Type;
 /** Everything the wizard asks. Main turns it into config.toml and, for density, config.css. */
 export const SetupChoices = Schema.Struct({
   recipe: Schema.String,
+  /** Absent leaves the colours to the recipe's own CSS. Optional: JSON drops an undefined key. */
+  colorscheme: Schema.optional(Schema.String),
+  /** Absent leaves `color-scheme` to the recipe's own CSS. */
+  appearance: Schema.optional(Appearance),
   inputMode: InputMode,
   omnibox: Region,
   tabs: Region,
@@ -29,6 +33,8 @@ export const RecipeOption = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
   description: Schema.String,
+  colorscheme: Schema.optional(Schema.String),
+  appearance: Schema.optional(Appearance),
   inputMode: InputMode,
   omnibox: Region,
   tabs: Region,
@@ -42,6 +48,7 @@ export const SetupOptions = Schema.Struct({
   /** The values shown on opening. Reopen starts from the live config. */
   choices: SetupChoices,
   recipes: Schema.Array(RecipeOption),
+  colorschemes: Schema.Array(Schema.String),
   omniboxRegions: Schema.Array(Region),
   tabsRegions: Schema.Array(Region),
   /** False only when first-run cannot create config.css without replacing an existing file. */

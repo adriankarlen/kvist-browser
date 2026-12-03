@@ -1,7 +1,7 @@
 import type { Session, WebFrameMain } from "electron";
 import { Effect, Result, Schema } from "effect";
 import type { UserConfig } from "../shared/config";
-import { DENSITY_SCALE } from "../shared/setup";
+import { DENSITY_SCALE, type RecipeOption } from "../shared/setup";
 import { ELEMENT_IDS, SUPPORT, type Layout } from "../shared/layout";
 import {
   SettingsPreviewRequest,
@@ -84,12 +84,12 @@ interface SettingsResult {
 function snapshot(
   result: SettingsResult,
   draft: SettingsDraft,
-  recipes: Awaited<ReturnType<typeof loadRecipes>>,
+  catalog: Catalog,
   revision: number,
 ): SettingsSnapshot {
   return {
     revision,
-    options: setupOptions(recipes, true, draft.setup),
+    options: setupOptions(catalog.recipes, catalog.colorschemes, true, draft.setup),
     layoutOptions: layoutOptions(),
     draft,
     tokens: tokenRows(result.config.css),
@@ -99,9 +99,16 @@ function snapshot(
   };
 }
 
-async function loadRecipes() {
+interface Catalog {
+  readonly recipes: ReadonlyArray<RecipeOption>;
+  readonly colorschemes: ReadonlyArray<string>;
+}
+
+async function loadCatalog(): Promise<Catalog> {
   return runtime.runPromise(
-    Effect.flatMap(Effect.service(ConfigFiles), (files) => files.recipeOptions),
+    Effect.flatMap(Effect.service(ConfigFiles), (files) =>
+      Effect.all({ recipes: files.recipeOptions, colorschemes: files.colorschemeOptions }),
+    ),
   );
 }
 
@@ -167,10 +174,16 @@ function settingsEdits(base: UserConfig, draft: SettingsDraft): TomlEdit[] {
 
 function validateDraft(
   draft: SettingsDraft,
-  recipes: Awaited<ReturnType<typeof loadRecipes>>,
+  catalog: Catalog,
   base: UserConfig,
 ): string | undefined {
-  const options = setupOptions(recipes, true, activeSetupChoices(base));
+  const options = setupOptions(
+    catalog.recipes,
+    catalog.colorschemes,
+    true,
+    activeSetupChoices(base),
+  );
+
   const choiceProblem = choicesProblem(draft.setup, options);
 
   if (choiceProblem !== undefined) return choiceProblem;
@@ -207,7 +220,7 @@ export function renderSettingsFiles(
   source: Awaited<ReturnType<typeof loadSource>>,
   base: UserConfig,
   draft: SettingsDraft,
-  recipe: Awaited<ReturnType<typeof loadRecipes>>[number],
+  recipe: RecipeOption,
 ): SetupFiles {
   const previous = activeSetupChoices(base);
   const setup = editSetup(source, draft.setup, previous, recipe);
@@ -238,13 +251,13 @@ async function state(): Promise<SettingsSnapshot> {
   const config = model.settings.draft === null ? model.config.loaded : model.config.current;
 
   if (config === null) throw new Error("settings are still loading");
-  const [source, recipes] = await Promise.all([loadSource(), loadRecipes()]);
+  const [source, catalog] = await Promise.all([loadSource(), loadCatalog()]);
   const draft = model.settings.draft ?? draftFor(config, source.css);
 
   return snapshot(
     { config, problems: model.config.problems },
     draft,
-    recipes,
+    catalog,
     model.settings.revision,
   );
 }
@@ -266,13 +279,13 @@ function checkRequest(revision: number, saving: boolean): UserConfig {
 
 async function prepare(draft: SettingsDraft, revision: number): Promise<SettingsResult> {
   const base = checkRequest(revision, false);
-  const [source, recipes] = await Promise.all([loadSource(), loadRecipes()]);
+  const [source, catalog] = await Promise.all([loadSource(), loadCatalog()]);
 
   checkRequest(revision, false);
-  const problem = validateDraft(draft, recipes, base);
+  const problem = validateDraft(draft, catalog, base);
 
   if (problem !== undefined) throw new Error(problem);
-  const recipe = recipes.find((option) => option.id === draft.setup.recipe);
+  const recipe = catalog.recipes.find((option) => option.id === draft.setup.recipe);
 
   if (recipe === undefined) throw new Error(`no recipe named ${draft.setup.recipe}`);
   const files = renderSettingsFiles(source, base, draft, recipe);
@@ -288,7 +301,7 @@ async function prepare(draft: SettingsDraft, revision: number): Promise<Settings
 
 async function previewCurrent(request: SettingsPreviewRequest): Promise<SettingsSnapshot> {
   const result = await prepare(request.draft, request.revision);
-  const recipes = await loadRecipes();
+  const catalog = await loadCatalog();
 
   checkRequest(request.revision, false);
   mainStore().dispatch(
@@ -299,18 +312,18 @@ async function previewCurrent(request: SettingsPreviewRequest): Promise<Settings
     }),
   );
 
-  return snapshot(result, request.draft, recipes, request.revision);
+  return snapshot(result, request.draft, catalog, request.revision);
 }
 
 async function save(request: SettingsSaveRequest): Promise<SettingsSnapshot> {
   const base = checkRequest(request.revision, true);
-  const recipes = await loadRecipes();
+  const catalog = await loadCatalog();
 
   checkRequest(request.revision, true);
-  const problem = validateDraft(request.draft, recipes, base);
+  const problem = validateDraft(request.draft, catalog, base);
 
   if (problem !== undefined) throw new Error(problem);
-  const recipe = recipes.find((option) => option.id === request.draft.setup.recipe);
+  const recipe = catalog.recipes.find((option) => option.id === request.draft.setup.recipe);
 
   if (recipe === undefined) throw new Error(`no recipe named ${request.draft.setup.recipe}`);
 
@@ -340,7 +353,7 @@ async function save(request: SettingsSaveRequest): Promise<SettingsSnapshot> {
   return snapshot(
     { config, problems: model.config.problems },
     request.draft,
-    recipes,
+    catalog,
     request.revision,
   );
 }

@@ -1,6 +1,8 @@
 format = 1
 name = "Modern"
 description = "Clean and familiar: standard shortcuts, tabs and URL bar on top."
+colorscheme = "violet"
+appearance = "system"
 
 [input]
 mode = "standard"

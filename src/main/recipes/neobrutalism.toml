@@ -1,6 +1,8 @@
 format = 1
 name = "Neobrutalism"
 description = "Loud and flat: thick ink borders, hard shadows, the URL bar at the bottom."
+colorscheme = "riso"
+appearance = "system"
 
 [input]
 mode = "standard"

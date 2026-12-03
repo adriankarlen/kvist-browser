@@ -36,6 +36,8 @@ export const choicesFor = (
   { density, searchUrl }: Pick<SetupChoices, "density" | "searchUrl">,
 ): SetupChoices => ({
   recipe: recipe.id,
+  colorscheme: recipe.colorscheme,
+  appearance: recipe.appearance,
   inputMode: recipe.inputMode,
   omnibox: recipe.omnibox,
   tabs: recipe.tabs,

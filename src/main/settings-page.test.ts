@@ -23,6 +23,8 @@ test("settings render layout and token changes without losing unrelated config",
   const draft = {
     setup: {
       recipe: "tui",
+      colorscheme: undefined,
+      appearance: undefined,
       inputMode: "vim" as const,
       omnibox: "top" as const,
       tabs: "left" as const,
@@ -49,7 +51,16 @@ test("settings render layout and token changes without losing unrelated config",
     { toml: "# mine\nadblock = false\n[layout.tabs]\nsize = '30ch'\n", css: base.css },
     base,
     draft,
-    { id: "tui", name: "TUI", description: "", inputMode: "vim", omnibox: "top", tabs: "top" },
+    {
+      id: "tui",
+      name: "TUI",
+      description: "",
+      colorscheme: undefined,
+      appearance: undefined,
+      inputMode: "vim",
+      omnibox: "top",
+      tabs: "top",
+    },
   );
 
   expect(files.toml).toContain("# mine\nadblock = false");
@@ -63,7 +74,16 @@ test("settings render layout and token changes without losing unrelated config",
     { toml: "# mine\nadblock = false\n[layout.tabs]\nsize = '30ch'\n", css: base.css },
     base,
     { ...draft, layout: { ...draft.layout, tabs: { ...draft.layout.tabs, size: "40ch" } } },
-    { id: "tui", name: "TUI", description: "", inputMode: "vim", omnibox: "top", tabs: "top" },
+    {
+      id: "tui",
+      name: "TUI",
+      description: "",
+      colorscheme: undefined,
+      appearance: undefined,
+      inputMode: "vim",
+      omnibox: "top",
+      tabs: "top",
+    },
   );
 
   expect(resized.toml).toContain("# mine\nadblock = false");

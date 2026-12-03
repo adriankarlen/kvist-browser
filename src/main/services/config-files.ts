@@ -15,7 +15,14 @@ import {
 } from "effect";
 import { DEFAULT_RECIPE, type Problem, type UserConfig } from "../../shared/config";
 import type { RecipeOption } from "../../shared/setup";
-import { withRecipe } from "../config-edit";
+import {
+  colorschemeCatalog,
+  colorschemeFile,
+  BUILT_IN_COLORSCHEMES,
+  listUserColorschemes,
+  resolveColorscheme,
+} from "../colorschemes";
+import { withRecipe, withTomlEdits } from "../config-edit";
 import { type KeymapPreset, keymapFile, listUserKeymaps, parseKeymapFile } from "../keymaps";
 import { configDir } from "../paths";
 import {
@@ -34,6 +41,7 @@ const CSS_FILE = "config.css";
 const TOML_FILE = "config.toml";
 const RECIPES_DIR = "recipes";
 const KEYMAPS_DIR = "keymaps";
+const COLORSCHEMES_DIR = "colorschemes";
 
 // Editors rename over the file rather than writing in place, so one save can
 // surface as several directory events.
@@ -45,10 +53,20 @@ export interface LoadedConfig {
   readonly problems: ReadonlyArray<Problem>;
   /** Every recipe that can be picked, user and built-in. */
   readonly recipes: ReadonlyArray<string>;
+  /** Every colorscheme that can be picked, user and built-in. */
+  readonly colorschemes: ReadonlyArray<string>;
 }
+
+/** A top-level config.toml key Kvist sets by command. */
+export type TopLevelKey = "colorscheme" | "appearance";
 
 /** Why `:recipe` left config.toml as it was. */
 export class RecipeNotSaved extends Schema.TaggedError<RecipeNotSaved>()("RecipeNotSaved", {
+  reason: Schema.String,
+}) {}
+
+/** Why `:colorscheme` or `:appearance` left config.toml as it was. */
+export class SettingNotSaved extends Schema.TaggedError<SettingNotSaved>()("SettingNotSaved", {
   reason: Schema.String,
 }) {}
 
@@ -81,6 +99,8 @@ export class ConfigFiles extends Context.Service<
     readonly changes: Stream.Stream<LoadedConfig>;
     /** Points config.toml's `recipe` at `name`. The watcher then applies it like any save. */
     readonly setRecipe: (name: string) => Effect.Effect<void, RecipeNotSaved>;
+    /** Sets one top-level key in config.toml, keeping every other byte. */
+    readonly setTopLevel: (key: TopLevelKey, value: string) => Effect.Effect<void, SettingNotSaved>;
     /**
      * The config these files would load as, without writing them. No `css`
      * keeps config.css as it is on disk.
@@ -94,6 +114,8 @@ export class ConfigFiles extends Context.Service<
     ) => Effect.Effect<void, SetupNotSaved>;
     /** Every recipe that can be picked, with its name and the settings it brings. */
     readonly recipeOptions: Effect.Effect<ReadonlyArray<RecipeOption>>;
+    /** Every colorscheme that can be picked, user and built-in. */
+    readonly colorschemeOptions: Effect.Effect<ReadonlyArray<string>>;
     readonly cssExists: Effect.Effect<boolean>;
     /** Creates config.toml, and config.css when given. Never replaces a file that exists. */
     readonly writeFirstRun: (files: SetupFiles) => Effect.Effect<void, SetupNotSaved>;
@@ -107,6 +129,7 @@ export class ConfigFiles extends Context.Service<
         const path = yield* Path.Path;
         const recipesDir = path.join(dir, RECIPES_DIR);
         const keymapsDir = path.join(dir, KEYMAPS_DIR);
+        const colorschemesDir = path.join(dir, COLORSCHEMES_DIR);
 
         /** A file's text; missing is `undefined`, and any other failure is logged and empty. */
         const readOptional = (file: string): Effect.Effect<string | undefined> =>
@@ -132,6 +155,17 @@ export class ConfigFiles extends Context.Service<
         ).pipe(
           Effect.catchTag("PlatformError", (error) =>
             Effect.as(Effect.logError("could not list the recipes directory", error), []),
+          ),
+        );
+
+        const ensureColorschemesDir = fs.makeDirectory(colorschemesDir, { recursive: true });
+
+        const listColorschemes: Effect.Effect<ReadonlyArray<string>> = Effect.andThen(
+          ensureColorschemesDir,
+          fs.readDirectory(colorschemesDir),
+        ).pipe(
+          Effect.catchTag("PlatformError", (error) =>
+            Effect.as(Effect.logError("could not list the colorschemes directory", error), []),
           ),
         );
 
@@ -171,6 +205,11 @@ export class ConfigFiles extends Context.Service<
                 toml: readOptional(recipeFile(name, "toml")),
               });
 
+        const readColorscheme = (name: string, origin: "user" | "builtin"): Effect.Effect<string> =>
+          origin === "builtin"
+            ? Effect.succeed(BUILT_IN_COLORSCHEMES.get(name) ?? "")
+            : read(colorschemeFile(name));
+
         /** The pipeline every config goes through, wherever its text came from. */
         const loadText = (
           { css, toml }: ConfigText,
@@ -187,12 +226,29 @@ export class ConfigFiles extends Context.Service<
             // Kept settings belong to the recipe that built them; if it is gone, start from this one.
             const kept = last.settings.recipe === resolved.name ? last.settings : recipe.base;
             const parsed = parseSettings(toml, kept, recipe.base, { keymaps: keymaps.presets });
+            const schemes = listUserColorschemes(yield* listColorschemes);
+
+            const { scheme, problems: schemeProblems } = resolveColorscheme(
+              parsed.settings.colorscheme,
+              { name: recipe.base.colorscheme, file: recipeFile(resolved.name, "toml") },
+              schemes.names,
+            );
+
+            const schemeCss =
+              scheme === undefined ? "" : yield* readColorscheme(scheme.name, scheme.origin);
+
+            const settings = { ...parsed.settings, colorscheme: scheme?.name };
 
             const loaded: LoadedConfig = {
               config: {
                 css,
                 recipe: { name: resolved.name, css: source.css },
-                settings: parsed.settings,
+                colorscheme: {
+                  name: settings.colorscheme,
+                  appearance: settings.appearance,
+                  css: schemeCss,
+                },
+                settings,
               },
               problems: [
                 ...parsed.problems,
@@ -200,12 +256,15 @@ export class ConfigFiles extends Context.Service<
                 ...resolved.problems,
                 ...recipe.problems,
                 ...user.problems,
+                ...schemeProblems,
+                ...schemes.problems,
                 ...keymaps.problems,
               ],
               recipes: recipeCatalog(user.names),
+              colorschemes: colorschemeCatalog(schemes.names),
             };
 
-            return [{ settings: parsed.settings, recipe: chosen.name }, loaded] as const;
+            return [{ settings, recipe: chosen.name }, loaded] as const;
           });
 
         const load = (last: LastGood): Effect.Effect<readonly [LastGood, [LoadedConfig]]> =>
@@ -236,6 +295,10 @@ export class ConfigFiles extends Context.Service<
             // A directory made just before the watch starts reports itself; only recipe files count.
             watch(ensureRecipesDir, recipesDir, "the recipes directory").pipe(
               Stream.filter((event) => /\.(?:css|toml)$/.test(event.path)),
+              Stream.as(undefined),
+            ),
+            watch(ensureColorschemesDir, colorschemesDir, "the colorschemes directory").pipe(
+              Stream.filter((event) => event.path.endsWith(".css")),
               Stream.as(undefined),
             ),
             watch(ensureKeymapsDir, keymapsDir, "the keymaps directory").pipe(
@@ -301,7 +364,7 @@ export class ConfigFiles extends Context.Service<
             );
           });
 
-        // One at a time: two quick `:recipe`s must not read the same file and race to write it.
+        // One at a time: two quick commands must not read the same file and race to write it.
         const writing = yield* Semaphore.make(1);
 
         const setRecipe = (name: string): Effect.Effect<void, RecipeNotSaved> =>
@@ -316,6 +379,31 @@ export class ConfigFiles extends Context.Service<
           }).pipe(
             Effect.catchTag("PlatformError", (error) =>
               Effect.fail(notSaved(`could not write ${TOML_FILE}: ${error.message}`)),
+            ),
+            (effect) => writing.withPermit(effect),
+          );
+
+        const settingNotSaved = (reason: string) => new SettingNotSaved({ reason });
+
+        const setTopLevel = (
+          key: TopLevelKey,
+          value: string,
+        ): Effect.Effect<void, SettingNotSaved> =>
+          Effect.gen(function* () {
+            const source = yield* readForEdit.pipe(
+              Effect.mapError(({ reason }) => settingNotSaved(reason)),
+            );
+
+            const edited = withTomlEdits(source, [{ key, value }]);
+
+            if (Result.isFailure(edited)) return yield* settingNotSaved(edited.failure);
+
+            yield* fs.makeDirectory(dir, { recursive: true });
+            yield* replaceAtomically(yield* realTomlPath, edited.success);
+            yield* Queue.offer(written, undefined);
+          }).pipe(
+            Effect.catchTag("PlatformError", (error) =>
+              Effect.fail(settingNotSaved(`could not write ${TOML_FILE}: ${error.message}`)),
             ),
             (effect) => writing.withPermit(effect),
           );
@@ -348,6 +436,10 @@ export class ConfigFiles extends Context.Service<
             });
           });
         });
+
+        const colorschemeOptions = Effect.map(listColorschemes, (entries) =>
+          colorschemeCatalog(listUserColorschemes(entries).names),
+        );
 
         const cssExists = fs
           .exists(path.join(dir, CSS_FILE))
@@ -502,10 +594,12 @@ export class ConfigFiles extends Context.Service<
         return {
           changes,
           setRecipe,
+          setTopLevel,
           preview,
           setupSource,
           writeSetup,
           recipeOptions,
+          colorschemeOptions,
           cssExists,
           writeFirstRun,
         };

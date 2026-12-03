@@ -1,4 +1,12 @@
-export type { InputMode, NewtabLink, RecipeStyle, Settings, UserConfig } from "./schema/config";
+export type {
+  Appearance,
+  ColorschemeStyle,
+  InputMode,
+  NewtabLink,
+  RecipeStyle,
+  Settings,
+  UserConfig,
+} from "./schema/config";
 
 import { DEFAULT_LAYOUT } from "./layout";
 import type { Settings, UserConfig } from "./schema/config";
@@ -6,8 +14,13 @@ import type { Settings, UserConfig } from "./schema/config";
 /** The recipe a config that names none gets: today's look, so an upgrade changes nothing. */
 export const DEFAULT_RECIPE = "tui";
 
+/** The colorscheme an unknown name falls back to when the recipe names none that exists. */
+export const DEFAULT_COLORSCHEME = "rose-pine";
+
 export const DEFAULT_SETTINGS: Settings = {
   recipe: DEFAULT_RECIPE,
+  colorscheme: undefined,
+  appearance: undefined,
   homepage: "kvist://newtab",
   searchUrl: "https://duckduckgo.com/?q={q}",
   newtabTimezone: undefined,
@@ -28,6 +41,7 @@ export const DEFAULT_SETTINGS: Settings = {
 export const DEFAULT_CONFIG: UserConfig = {
   css: "",
   recipe: { name: DEFAULT_RECIPE, css: "" },
+  colorscheme: { name: undefined, appearance: undefined, css: "" },
   settings: DEFAULT_SETTINGS,
 };
 

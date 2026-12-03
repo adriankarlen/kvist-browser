@@ -16,7 +16,7 @@ import {
 } from "./commands";
 import { buildKeymap } from "./features/vim/keymap";
 import type { Messenger as Messages } from "./messenger";
-import type { TabsAccess } from "./actions";
+import type { TabsAccess, ThemePart } from "./actions";
 
 // A spy left in place would silence the next test's console; a failed
 // assertion must not be able to leave one behind.
@@ -107,7 +107,7 @@ function createStubs(
   const opener = { openPath: vi.fn<(path: string) => Promise<string>>(() => Promise.resolve("")) };
   const userStyles = { filesFor: vi.fn<(url: string) => string[]>(() => []) };
   const palette = { isOn: () => paletteOn, summon: vi.fn<(text: string) => void>() };
-  const recipes = { choose: vi.fn<(name: string | undefined) => void>() };
+  const recipes = { choose: vi.fn<(part: ThemePart, name: string | undefined) => void>() };
   const setup = { open: vi.fn<() => void>() };
   const settings = { open: vi.fn<() => void>() };
 
@@ -237,7 +237,9 @@ test("every command reaches the thing it names", () => {
     ["zoom.reset", () => active.setZoomLevel.mock.calls.some(([l]) => l === 0)],
     ["zoom.set", () => true],
     ["style.open", () => userStyles.filesFor.mock.calls.length === 1],
-    ["recipe.use", () => recipes.choose.mock.calls.length === 1],
+    ["recipe.use", () => recipes.choose.mock.calls.some(([part]) => part === "recipe")],
+    ["colorscheme.use", () => recipes.choose.mock.calls.some(([part]) => part === "colorscheme")],
+    ["appearance.use", () => recipes.choose.mock.calls.some(([part]) => part === "appearance")],
     ["bookmark.toggle", () => bookmarks.toggle.mock.calls.length === 1],
     ["bookmarks.open", () => sent.some(({ channel }) => channel === "bookmarksOpen")],
     ["app.setup", () => setup.open.mock.calls.length === 1],
@@ -786,7 +788,24 @@ test(":recipe hands its trimmed name to the config loop, and nothing when there 
   commands.execute("recipe", " modern ");
   commands.execute("recipe.use");
 
-  expect(recipes.choose.mock.calls).toEqual([["modern"], [undefined]]);
+  expect(recipes.choose.mock.calls).toEqual([
+    ["recipe", "modern"],
+    ["recipe", undefined],
+  ]);
+});
+
+test(":colorscheme, :colo and :appearance hand their trimmed argument to the config loop", () => {
+  const { commands, recipes } = createStubs();
+
+  commands.execute("colorscheme", " riso ");
+  commands.execute("colo");
+  commands.execute("appearance", "light");
+
+  expect(recipes.choose.mock.calls).toEqual([
+    ["colorscheme", "riso"],
+    ["colorscheme", undefined],
+    ["appearance", "light"],
+  ]);
 });
 
 test("completion offers aliases first, then commands, by prefix", () => {

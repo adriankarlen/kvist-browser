@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { UserConfig } from "../../../shared/schema/config";
+import { Appearance, UserConfig } from "../../../shared/schema/config";
 import { Keymap } from "../../../shared/schema/keymap";
 import { next, type Next } from "../../../shared/tea/program";
 import { type Msg as MessagesMsg, say, warn } from "../messages/messages.program";
@@ -14,6 +14,11 @@ const Problem = Schema.Struct({
 const sameKeymap = Schema.toEquivalence(Keymap);
 
 const StyleSource = Schema.Struct({ id: Schema.String, source: Schema.String });
+
+/** A top-level config.toml key a command sets. */
+const TopLevelKey = Schema.Literals(["colorscheme", "appearance"]);
+
+type TopLevelKey = typeof TopLevelKey.Type;
 
 /** A style file's problem: the file names itself, and the echo area shows its basename. */
 const StyleProblem = Schema.Struct({ id: Schema.String, reason: Schema.String });
@@ -30,6 +35,10 @@ export interface Model {
   readonly recipes: ReadonlyArray<string>;
   /** A recipe written to config.toml but not applied yet. A later `:recipe` compares against it. */
   readonly pending: string | null;
+  /** Every colorscheme `:colorscheme` may pick, as of the last load. */
+  readonly colorschemes: ReadonlyArray<string>;
+  /** Values written to config.toml but not applied yet, as `pending` is for the recipe. */
+  readonly pendingTopLevel: Readonly<Partial<Record<TopLevelKey, string>>>;
   /** The latest config read from disk. */
   readonly loaded: UserConfig | null;
   /** Problems from the latest file-backed parse. */
@@ -50,6 +59,8 @@ export const init: Model = {
   current: null,
   recipes: [],
   pending: null,
+  colorschemes: [],
+  pendingTopLevel: {},
   loaded: null,
   problems: [],
   preview: null,
@@ -61,6 +72,7 @@ export const Msg = Schema.TaggedUnion({
     config: UserConfig,
     problems: Schema.Array(Problem),
     recipes: Schema.Array(Schema.String),
+    colorschemes: Schema.Array(Schema.String),
   },
   ConfigApplied: { config: UserConfig },
   StylesLoaded: { sources: Schema.Array(StyleSource) },
@@ -68,6 +80,11 @@ export const Msg = Schema.TaggedUnion({
   /** `:recipe [name]`. No name asks which recipe is in force. */
   RecipeChosen: { name: Schema.UndefinedOr(Schema.String) },
   RecipeNotSaved: { reason: Schema.String },
+  /** `:colorscheme [name]`. No name asks which colorscheme is in force. */
+  ColorschemeChosen: { name: Schema.UndefinedOr(Schema.String) },
+  /** `:appearance [dark|light|system]`. No value asks which is in force. */
+  AppearanceChosen: { name: Schema.UndefinedOr(Schema.String) },
+  SettingNotSaved: { key: TopLevelKey, reason: Schema.String },
   /** Applied in place of the files until `PreviewEnded`. Nothing is written. */
   PreviewLoaded: { owner: Schema.String, revision: Schema.Int, config: UserConfig },
   /** Back to what the files say: now, or once `saved` files have been read back. */
@@ -83,6 +100,8 @@ export const Cmd = Schema.TaggedUnion({
   LogProblems: { lines: Schema.Array(Schema.String) },
   /** Points config.toml at a recipe. The save then comes back as a `ConfigLoaded`. */
   WriteRecipe: { name: Schema.String },
+  /** Sets one top-level config.toml key. The save then comes back as a `ConfigLoaded`. */
+  WriteTopLevel: { key: TopLevelKey, value: Schema.String },
 });
 
 export type Cmd = typeof Cmd.Type;
@@ -116,28 +135,89 @@ function report(lines: ReadonlyArray<string>, shown: (first: string) => string):
   ]);
 }
 
-/** What `:recipe` does with a name: report, refuse, or write it to config.toml. */
-function chooseRecipe(name: string | undefined, model: Model): Result {
-  const active = model.pending ?? model.current?.recipe.name;
+/** Something a command picks by name from a known list, and writes to config.toml. */
+interface Choice {
+  readonly noun: string;
+  readonly active: string | undefined;
+  readonly options: ReadonlyArray<string>;
+  readonly unknown: (name: string) => string;
+  readonly write: (name: string) => Result;
+}
+
+/** What `:recipe`, `:colorscheme` and `:appearance` do with a name: report, refuse, or write it. */
+function choose(name: string | undefined, model: Model, choice: Choice): Result {
+  const { noun, active, options } = choice;
 
   if (name === undefined || name === "") {
     return next(
       model,
       [],
-      [say(`recipe ${active ?? "?"} (available: ${model.recipes.join(", ")})`)],
+      [say(`${noun} ${active ?? "not set"} (available: ${options.join(", ")})`)],
     );
   }
 
-  if (!model.recipes.includes(name)) return next(model, [], [warn(`no recipe named ${name}`)]);
+  if (!options.includes(name)) return next(model, [], [warn(choice.unknown(name))]);
 
-  if (name === active) return next(model, [], [say(`recipe ${name} is already in use`)]);
+  if (name === active) return next(model, [], [say(`${noun} ${name} is already in use`)]);
 
-  return next({ ...model, pending: name }, [Cmd.cases.WriteRecipe.make({ name })]);
+  return choice.write(name);
+}
+
+const chooseRecipe = (name: string | undefined, model: Model): Result =>
+  choose(name, model, {
+    noun: "recipe",
+    active: model.pending ?? model.current?.recipe.name,
+    options: model.recipes,
+    unknown: (unknown) => `no recipe named ${unknown}`,
+    write: (recipe) =>
+      next({ ...model, pending: recipe }, [Cmd.cases.WriteRecipe.make({ name: recipe })]),
+  });
+
+const writeTopLevel = (model: Model, key: TopLevelKey, value: string): Result =>
+  next({ ...model, pendingTopLevel: { ...model.pendingTopLevel, [key]: value } }, [
+    Cmd.cases.WriteTopLevel.make({ key, value }),
+  ]);
+
+const chooseColorscheme = (name: string | undefined, model: Model): Result =>
+  choose(name, model, {
+    noun: "colorscheme",
+    active: model.pendingTopLevel.colorscheme ?? model.current?.colorscheme.name,
+    options: model.colorschemes,
+    unknown: (unknown) =>
+      `no colorscheme named ${unknown} (available: ${model.colorschemes.join(", ")})`,
+    write: (scheme) => writeTopLevel(model, "colorscheme", scheme),
+  });
+
+const chooseAppearance = (name: string | undefined, model: Model): Result =>
+  choose(name, model, {
+    noun: "appearance",
+    active: model.pendingTopLevel.appearance ?? model.current?.colorscheme.appearance,
+    options: Appearance.literals,
+    unknown: (unknown) => `appearance ${unknown} is not one of ${Appearance.literals.join(", ")}`,
+    write: (appearance) => writeTopLevel(model, "appearance", appearance),
+  });
+
+/** Pending values the applied config now says, and so are no longer pending. */
+function settledTopLevel(model: Model, config: UserConfig): Model["pendingTopLevel"] {
+  const applied: Record<TopLevelKey, string | undefined> = {
+    colorscheme: config.colorscheme.name,
+    appearance: config.colorscheme.appearance,
+  };
+
+  const pending: Partial<Record<TopLevelKey, string>> = {};
+
+  for (const key of TopLevelKey.literals) {
+    const value = model.pendingTopLevel[key];
+
+    if (value !== undefined && value !== applied[key]) pending[key] = value;
+  }
+
+  return pending;
 }
 
 export function update(msg: Msg, model: Model): Result {
   return Msg.match(msg, {
-    ConfigLoaded: ({ config, problems, recipes }) => {
+    ConfigLoaded: ({ config, problems, recipes, colorschemes }) => {
       const reported = report(problems.map(describeProblem), (line) => line);
       // A save during a preview is kept for later, so the preview does not flicker away.
       const showing = model.preview !== null && !model.preview.saved;
@@ -147,6 +227,7 @@ export function update(msg: Msg, model: Model): Result {
         {
           ...model,
           recipes,
+          colorschemes,
           loaded: config,
           problems,
           preview: showing ? model.preview : null,
@@ -165,7 +246,7 @@ export function update(msg: Msg, model: Model): Result {
       const pending = model.pending === config.recipe.name ? null : model.pending;
 
       return next(
-        { ...model, current: config, pending },
+        { ...model, current: config, pending, pendingTopLevel: settledTopLevel(model, config) },
         [],
         changed ? [VimMsgs.cases.KeymapChanged.make({ scheme, keymap: keymap.bindings })] : [],
       );
@@ -181,6 +262,13 @@ export function update(msg: Msg, model: Model): Result {
     },
     RecipeChosen: ({ name }) => chooseRecipe(name, model),
     RecipeNotSaved: ({ reason }) => next({ ...model, pending: null }, [], [warn(reason)]),
+    ColorschemeChosen: ({ name }) => chooseColorscheme(name, model),
+    AppearanceChosen: ({ name }) => chooseAppearance(name, model),
+    SettingNotSaved: ({ key, reason }) => {
+      const { [key]: _dropped, ...pendingTopLevel } = model.pendingTopLevel;
+
+      return next({ ...model, pendingTopLevel }, [], [warn(reason)]);
+    },
     PreviewLoaded: ({ owner, revision, config }) => {
       const current = model.preview;
 

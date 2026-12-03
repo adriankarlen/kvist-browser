@@ -1,0 +1,24 @@
+/*
+ * Risograph brights: yellow, pink and blue fills. Light is cream, dark is
+ * graphite, and the ink stays near-black in both.
+ */
+:root {
+  --kv-color-bg: light-dark(#fdf3dc, #2b2d36);
+  --kv-color-bg-raised: light-dark(#fffdf6, #1e2028);
+  --kv-color-bg-selected: light-dark(#ffb3cb, #ff8fb1);
+  --kv-color-bg-track: light-dark(#f0e2bd, #3b3e4a);
+
+  --kv-color-fg: light-dark(#111111, #eeebe3);
+  --kv-color-fg-dim: light-dark(#3a362e, #c9c5bb);
+  --kv-color-fg-faint: light-dark(#5c574c, #a09da6);
+
+  --kv-color-accent: light-dark(#ffcf1f, #ffd84d);
+  --kv-color-accent-alt: light-dark(#1f4fd8, #8fb0ff);
+  --kv-color-warning: light-dark(#a35a00, #ffb34d);
+  --kv-color-danger: light-dark(#c8173f, #ff7b95);
+
+  --kv-color-border: light-dark(#111111, #0e0f14);
+  --kv-color-on-accent: #111111;
+  --kv-color-shadow: light-dark(#111111, #0e0f14);
+  --kv-color-glint: transparent;
+}

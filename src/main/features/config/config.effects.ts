@@ -34,4 +34,10 @@ export const interpret: Interpret<Msg, Cmd, never, ConfigApplier | ConfigFiles> 
           Effect.sync(() => dispatch(Msg.cases.RecipeNotSaved.make({ reason }))),
         ),
       ),
+    WriteTopLevel: ({ key, value }) =>
+      Effect.flatMap(Effect.service(ConfigFiles), (files) => files.setTopLevel(key, value)).pipe(
+        Effect.catchTag("SettingNotSaved", ({ reason }) =>
+          Effect.sync(() => dispatch(Msg.cases.SettingNotSaved.make({ key, reason }))),
+        ),
+      ),
   });

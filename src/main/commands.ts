@@ -273,6 +273,18 @@ const COMMANDS = {
     arg: "[name]",
   },
 
+  "colorscheme.use": {
+    run: (a) => a.colorscheme.use,
+    description: "Switch colorscheme, or show the current one",
+    arg: "[name]",
+  },
+
+  "appearance.use": {
+    run: (a) => a.appearance.use,
+    description: "Set dark, light or system appearance, or show the current one",
+    arg: "[dark|light|system]",
+  },
+
   "bookmark.toggle": {
     run: (a) => a.bookmark.toggle,
     description: "Bookmark the page, or remove it",
@@ -345,6 +357,9 @@ const ALIASES = {
   zoom: "zoom.set",
   style: "style.open",
   recipe: "recipe.use",
+  colorscheme: "colorscheme.use",
+  colo: "colorscheme.use",
+  appearance: "appearance.use",
   setup: "app.setup",
   settings: "app.settings",
   bookmark: "bookmark.toggle",

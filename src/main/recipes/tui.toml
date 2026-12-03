@@ -1,6 +1,8 @@
 format = 1
 name = "TUI"
 description = "TUI look: monospace, framed panels, vim keys."
+colorscheme = "rose-pine"
+appearance = "dark"
 
 [input]
 mode = "vim"

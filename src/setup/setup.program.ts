@@ -1,17 +1,17 @@
 import { Schema } from "effect";
 import { SetupIntent } from "../shared/rpc/setup";
-import { InputMode } from "../shared/schema/config";
+import { Appearance, InputMode } from "../shared/schema/config";
 import { Region } from "../shared/schema/layout";
 import { Density, SetupOptions } from "../shared/schema/setup";
 import { choicesFor, initialChoices, SEARCH_ENGINES, type SetupChoices } from "../shared/setup";
 import { next, type Next, type Program } from "../shared/tea/program";
 
-export const STEPS = ["recipe", "input", "urlbar", "tabs", "search", "done"] as const;
+export const STEPS = ["recipe", "colors", "input", "urlbar", "tabs", "search", "done"] as const;
 
 export type Step = (typeof STEPS)[number];
 
 /** The choices a recipe brings. Picking one by hand keeps it through a later recipe change. */
-type RecipeField = "inputMode" | "omnibox" | "tabs";
+type RecipeField = "colorscheme" | "appearance" | "inputMode" | "omnibox" | "tabs";
 
 export interface Model {
   /** The opening this document is showing; a new one starts over. */
@@ -42,6 +42,8 @@ export const Msg = Schema.TaggedUnion({
   Status: { saving: Schema.Boolean, error: Schema.UndefinedOr(Schema.String) },
   CssChanged: { css: Schema.String },
   RecipePicked: { id: Schema.String },
+  ColorschemePicked: { id: Schema.String },
+  AppearancePicked: { appearance: Appearance },
   InputModePicked: { mode: InputMode },
   OmniboxPicked: { region: Region },
   TabsPicked: { region: Region },
@@ -132,6 +134,8 @@ function opened(model: Model, seq: number, options: SetupOptions): Result {
 const isEdit = Schema.is(
   Schema.Union([
     Msg.cases.RecipePicked,
+    Msg.cases.ColorschemePicked,
+    Msg.cases.AppearancePicked,
     Msg.cases.InputModePicked,
     Msg.cases.OmniboxPicked,
     Msg.cases.TabsPicked,
@@ -153,6 +157,8 @@ function update(msg: Msg, model: Model): Result {
       next({ ...model, saving, error: error ?? (saving ? undefined : model.error) }),
     CssChanged: ({ css }) => next(model, [Cmd.cases.InjectCss.make({ css })]),
     RecipePicked: ({ id }) => pickRecipe(model, id),
+    ColorschemePicked: ({ id }) => pick(model, "colorscheme", id),
+    AppearancePicked: ({ appearance }) => pick(model, "appearance", appearance),
     InputModePicked: ({ mode }) => pick(model, "inputMode", mode),
     OmniboxPicked: ({ region }) => pick(model, "omnibox", region),
     TabsPicked: ({ region }) => pick(model, "tabs", region),

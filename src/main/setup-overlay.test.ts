@@ -9,6 +9,8 @@ const options: SetupOptions = {
   mode: "first-run",
   choices: {
     recipe: "tui",
+    colorscheme: undefined,
+    appearance: undefined,
     inputMode: "vim",
     omnibox: "top",
     tabs: "top",
@@ -16,8 +18,18 @@ const options: SetupOptions = {
     searchUrl: "https://duckduckgo.com/?q={q}",
   },
   recipes: [
-    { id: "tui", name: "tui", description: "", inputMode: "vim", omnibox: "top", tabs: "top" },
+    {
+      id: "tui",
+      name: "tui",
+      description: "",
+      colorscheme: undefined,
+      appearance: undefined,
+      inputMode: "vim",
+      omnibox: "top",
+      tabs: "top",
+    },
   ],
+  colorschemes: [],
   omniboxRegions: ["top", "floating"],
   tabsRegions: ["top"],
   densityAvailable: true,

@@ -22,6 +22,10 @@ describe("the built-in tui recipe", () => {
     });
   });
 
+  test("is rose-pine, dark, like today", () => {
+    expect([base.colorscheme, base.appearance]).toEqual(["rose-pine", "dark"]);
+  });
+
   test("keeps today's vim keys", () => {
     expect(base.inputMode).toBe("vim");
     expect(base.keymap).toEqual(builtInKeymap("vim"));
@@ -59,6 +63,10 @@ describe("the built-in modern recipe", () => {
     });
   });
 
+  test("is violet, following the OS", () => {
+    expect([base.colorscheme, base.appearance]).toEqual(["violet", "system"]);
+  });
+
   test("uses standard keys, so no vim is needed", () => {
     expect(base.inputMode).toBe("standard");
     expect(base.keymap).toEqual(builtInKeymap("standard"));
@@ -94,6 +102,10 @@ describe("the built-in neobrutalism recipe", () => {
       name: "Neobrutalism",
       description: "Loud and flat: thick ink borders, hard shadows, the URL bar at the bottom.",
     });
+  });
+
+  test("is riso, following the OS", () => {
+    expect([base.colorscheme, base.appearance]).toEqual(["riso", "system"]);
   });
 
   test("uses standard keys", () => {
@@ -148,6 +160,23 @@ describe("parseRecipe", () => {
     expect(base.inputMode).toBe("standard");
     expect(base.layout.tabs).toEqual({ ...DEFAULT_LAYOUT.tabs, region: "top" });
     expect(base.homepage).toBe(DEFAULT_SETTINGS.homepage);
+  });
+
+  test("sets colour defaults, and reports a bad one", () => {
+    const good = parseRecipe("x", 'format = 1\ncolorscheme = "mine"\nappearance = "light"');
+
+    expect([good.base.colorscheme, good.base.appearance, good.problems]).toEqual([
+      "mine",
+      "light",
+      [],
+    ]);
+
+    const bad = parseRecipe("x", 'format = 1\nappearance = "dim"');
+
+    expect(bad.base.appearance).toBeUndefined();
+    expect(bad.problems.map(({ field, file }) => [field, file])).toEqual([
+      ["appearance", "recipes/x.toml"],
+    ]);
   });
 
   test("a missing or unknown format skips the file, and says which file", () => {

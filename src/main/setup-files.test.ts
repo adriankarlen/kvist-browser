@@ -17,6 +17,8 @@ import {
 const TEST_RECIPE = `format = 1
 name = "Test"
 description = "Standard keys, tabs on the left."
+colorscheme = "riso"
+appearance = "system"
 
 [input]
 mode = "standard"
@@ -32,6 +34,7 @@ const recipes = {
 
 const options = setupOptions(
   Object.entries(recipes).map(([id, recipe]) => recipeOption(id, recipe)),
+  ["riso", "rose-pine"],
   false,
 );
 
@@ -39,6 +42,8 @@ const optionFor = (id: string) => options.recipes.find((recipe) => recipe.id ===
 
 const defaultsFor = (id: keyof typeof recipes): SetupChoices => ({
   recipe: id,
+  colorscheme: optionFor(id).colorscheme,
+  appearance: optionFor(id).appearance,
   inputMode: optionFor(id).inputMode,
   omnibox: optionFor(id).omnibox,
   tabs: optionFor(id).tabs,
@@ -64,6 +69,8 @@ describe("recipeOption", () => {
       id: "test",
       name: "Test",
       description: "Standard keys, tabs on the left.",
+      colorscheme: "riso",
+      appearance: "system",
       inputMode: "standard",
       omnibox: "top",
       tabs: "left",
@@ -103,7 +110,7 @@ describe("activeSetupChoices", () => {
 describe("setupOptions", () => {
   test("uses active choices when the wizard is reopened", () => {
     const active = { ...defaultsFor("test"), density: "comfortable" as const };
-    const reopened = setupOptions(options.recipes, true, active);
+    const reopened = setupOptions(options.recipes, options.colorschemes, true, active);
 
     expect(reopened.mode).toBe("reopen");
     expect(reopened.choices).toEqual(active);
@@ -131,6 +138,24 @@ describe("renderSetup", () => {
     expect(files.toml).toContain('[layout.omnibox]\nregion = "floating"');
     expect(files.toml).not.toContain("[input]");
     expect(files.toml).not.toContain("[layout.tabs]");
+  });
+
+  test("writes a colorscheme and appearance only when they differ from the recipe", () => {
+    const own = renderSetup(defaultsFor("test"), optionFor("test"), false).toml;
+
+    expect(own).not.toContain("colorscheme");
+    expect(own).not.toContain("appearance");
+
+    const picked = renderSetup(
+      { ...defaultsFor("test"), colorscheme: "rose-pine", appearance: "light" },
+      optionFor("test"),
+      false,
+    );
+
+    const back = reload(picked.toml, "test");
+
+    expect(back.problems).toEqual([]);
+    expect([back.settings.colorscheme, back.settings.appearance]).toEqual(["rose-pine", "light"]);
   });
 
   test("every combination reads back as exactly the choices, with no problems", () => {
@@ -246,6 +271,46 @@ describe("editSetup", () => {
   });
 });
 
+describe("editSetup colours", () => {
+  test("a picked colorscheme is written, and one matching the recipe is removed", () => {
+    const previous = defaultsFor("test");
+    const source = { toml: "recipe = 'test'\n[tabs]\nfocus-page = false\n", css: "" };
+
+    const picked = editSetup(
+      source,
+      { ...previous, colorscheme: "rose-pine" },
+      previous,
+      optionFor("test"),
+    );
+
+    expect(Result.getOrThrow(picked).toml).toBe(
+      "recipe = 'test'\ncolorscheme = \"rose-pine\"\n[tabs]\nfocus-page = false\n",
+    );
+
+    const backToRecipe = editSetup(
+      { ...source, toml: Result.getOrThrow(picked).toml },
+      previous,
+      { ...previous, colorscheme: "rose-pine" },
+      optionFor("test"),
+    );
+
+    expect(Result.getOrThrow(backToRecipe).toml).toBe(source.toml);
+  });
+
+  test("a recipe change drops a colour override the new recipe already has", () => {
+    const previous = defaultsFor("tui");
+
+    const changed = editSetup(
+      { toml: "recipe = 'tui'\ncolorscheme = 'riso'\nappearance = 'light'\n", css: "" },
+      { ...defaultsFor("test"), appearance: "light" },
+      { ...previous, colorscheme: "riso", appearance: "light" },
+      optionFor("test"),
+    );
+
+    expect(Result.getOrThrow(changed).toml).toBe('recipe = "test"\nappearance = "light"\n');
+  });
+});
+
 describe("choicesProblem", () => {
   test("accepts the defaults", () => {
     expect(choicesProblem(defaultsFor("tui"), options)).toBeUndefined();
@@ -255,6 +320,7 @@ describe("choicesProblem", () => {
     const base = defaultsFor("tui");
 
     expect(choicesProblem({ ...base, recipe: "nope" }, options)).toMatch(/no recipe/);
+    expect(choicesProblem({ ...base, colorscheme: "nope" }, options)).toMatch(/no colorscheme/);
     expect(choicesProblem({ ...base, omnibox: "left" }, options)).toMatch(/URL bar/);
     expect(choicesProblem({ ...base, tabs: "floating" }, options)).toMatch(/tabs/);
     expect(choicesProblem({ ...base, searchUrl: "https://x" }, options)).toMatch(/\{q\}/);

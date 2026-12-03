@@ -4,6 +4,7 @@ import { Effect, FileSystem, Path, Queue, Result, Stream } from "effect";
 import type { Scope } from "effect";
 import { DEFAULT_CONFIG } from "../../shared/config";
 import { describeProblem } from "../features/config/config.program";
+import { BUILT_IN_COLORSCHEMES } from "../colorschemes";
 import { BASE_SETTINGS } from "../settings";
 import { ConfigFiles, type LoadedConfig } from "./config-files";
 
@@ -54,9 +55,18 @@ describe("ConfigFiles", () => {
         const first = yield* Queue.take(loads);
 
         expect(first).toEqual({
-          config: { ...DEFAULT_CONFIG, settings: BASE_SETTINGS },
+          config: {
+            ...DEFAULT_CONFIG,
+            colorscheme: {
+              name: "rose-pine",
+              appearance: "dark",
+              css: BUILT_IN_COLORSCHEMES.get("rose-pine"),
+            },
+            settings: { ...BASE_SETTINGS, colorscheme: "rose-pine", appearance: "dark" },
+          },
           problems: [],
           recipes: ["modern", "neobrutalism", "tui"],
+          colorschemes: ["riso", "rose-pine", "violet"],
         });
       }),
     ),
@@ -190,6 +200,142 @@ describe("ConfigFiles", () => {
         expect(problems.map(describeProblem)).toEqual([
           'config.toml: recipe: no recipe named "nope"; available: "modern", "neobrutalism", "tui"',
         ]);
+      }),
+    ),
+  );
+
+  it.live("a user colorscheme loads, and config.toml's pick wins over the recipe's", () =>
+    withDir(({ write }) =>
+      Effect.gen(function* () {
+        yield* write("colorschemes/mine.css", ":root { --kv-color-bg: red; }");
+        yield* write(
+          "config.toml",
+          "recipe = 'modern'\ncolorscheme = 'mine'\nappearance = 'light'",
+        );
+
+        const { config, problems, colorschemes } = yield* Queue.take(yield* subscribe);
+
+        expect(problems).toEqual([]);
+        expect(colorschemes).toEqual(["mine", "riso", "rose-pine", "violet"]);
+        expect(config.colorscheme).toEqual({
+          name: "mine",
+          appearance: "light",
+          css: ":root { --kv-color-bg: red; }",
+        });
+        expect(config.settings.colorscheme).toBe("mine");
+      }),
+    ),
+  );
+
+  it.live("with no colorscheme from config.toml or the recipe, the layer is empty", () =>
+    withDir(({ write }) =>
+      Effect.gen(function* () {
+        yield* write("recipes/own.css", ":root { --kv-color-bg: red; color-scheme: light; }");
+        yield* write("config.toml", "recipe = 'own'");
+
+        const { config } = yield* Queue.take(yield* subscribe);
+
+        expect(config.colorscheme).toEqual({ name: undefined, appearance: undefined, css: "" });
+        expect(config.settings.colorscheme).toBeUndefined();
+      }),
+    ),
+  );
+
+  it.live("an unknown colorscheme falls back to the recipe's and says so", () =>
+    withDir(({ write }) =>
+      Effect.gen(function* () {
+        yield* write("config.toml", "recipe = 'neobrutalism'\ncolorscheme = 'nope'");
+
+        const { config, problems } = yield* Queue.take(yield* subscribe);
+
+        expect(config.colorscheme.name).toBe("riso");
+        expect(problems.map(describeProblem)).toEqual([
+          'config.toml: colorscheme: no colorscheme named "nope"; available: "riso", "rose-pine", "violet"',
+        ]);
+      }),
+    ),
+  );
+
+  it.live("an unknown colorscheme in a recipe names the recipe, and keeps its own colours", () =>
+    withDir(({ write }) =>
+      Effect.gen(function* () {
+        yield* write("recipes/own.css", ":root { --kv-color-bg: red; }");
+        yield* write("recipes/own.toml", "format = 1\ncolorscheme = 'gone'");
+        yield* write("config.toml", "recipe = 'own'");
+
+        const { config, problems } = yield* Queue.take(yield* subscribe);
+
+        expect(config.colorscheme).toEqual({ name: undefined, appearance: undefined, css: "" });
+        expect(problems.map(describeProblem)).toEqual([
+          'recipes/own.toml: colorscheme: no colorscheme named "gone"; available: "riso", "rose-pine", "violet"',
+        ]);
+      }),
+    ),
+  );
+
+  it.live("editing the active colorscheme reloads", () =>
+    withDir(({ write }) =>
+      Effect.gen(function* () {
+        yield* write("colorschemes/mine.css", "");
+        yield* write("config.toml", "colorscheme = 'mine'");
+
+        const loads = yield* subscribe;
+
+        yield* Queue.take(loads);
+        yield* Effect.sleep("20 millis");
+        yield* write("colorschemes/mine.css", ":root { --kv-color-bg: red; }");
+
+        expect((yield* Queue.take(loads)).config.colorscheme.css).toBe(
+          ":root { --kv-color-bg: red; }",
+        );
+      }),
+    ),
+  );
+
+  it.live("setTopLevel edits one key in config.toml, and the watcher applies it", () =>
+    withDir(({ write, read }) =>
+      Effect.gen(function* () {
+        yield* write("config.toml", "# mine\nrecipe = 'tui'\n\n[tabs]\nfocus-page = false\n");
+
+        const loads = yield* subscribe;
+
+        yield* Queue.take(loads);
+        yield* Effect.sleep("20 millis");
+        yield* Effect.flatMap(Effect.service(ConfigFiles), ({ setTopLevel }) =>
+          setTopLevel("appearance", "light"),
+        );
+
+        expect(yield* read("config.toml")).toBe(
+          "# mine\nrecipe = 'tui'\nappearance = \"light\"\n\n[tabs]\nfocus-page = false\n",
+        );
+        expect((yield* Queue.take(loads)).config.colorscheme.appearance).toBe("light");
+      }),
+    ),
+  );
+
+  it.live("setTopLevel refuses a config.toml that does not parse, and leaves it alone", () =>
+    withDir(({ write, read }) =>
+      Effect.gen(function* () {
+        yield* write("config.toml", "homepage = ");
+
+        const result = yield* Effect.flatMap(Effect.service(ConfigFiles), ({ setTopLevel }) =>
+          Effect.result(setTopLevel("colorscheme", "riso")),
+        );
+
+        expect(Result.isFailure(result)).toBe(true);
+        expect(yield* read("config.toml")).toBe("homepage = ");
+      }),
+    ),
+  );
+
+  it.live("colorschemeOptions lists user and built-in colorschemes", () =>
+    withDir(({ write }) =>
+      Effect.gen(function* () {
+        yield* write("colorschemes/mine.css", "");
+
+        const { colorschemeOptions } = yield* ConfigFiles;
+
+        expect(yield* colorschemeOptions).toEqual(["mine", "riso", "rose-pine", "violet"]);
       }),
     ),
   );
@@ -349,7 +495,7 @@ describe("ConfigFiles", () => {
         expect(loaded.problems).toEqual([]);
         const written = yield* fs.readDirectory(dir).pipe(Effect.orDie);
 
-        expect([...written].sort()).toEqual(["keymaps", "recipes"]);
+        expect([...written].sort()).toEqual(["colorschemes", "keymaps", "recipes"]);
       }),
     ),
   );
@@ -383,6 +529,8 @@ describe("ConfigFiles", () => {
             id: "modern",
             name: "Modern",
             description: "Clean and familiar: standard shortcuts, tabs and URL bar on top.",
+            colorscheme: "violet",
+            appearance: "system",
             inputMode: "standard",
             omnibox: "top",
             tabs: "top",
@@ -392,6 +540,8 @@ describe("ConfigFiles", () => {
             name: "Neobrutalism",
             description:
               "Loud and flat: thick ink borders, hard shadows, the URL bar at the bottom.",
+            colorscheme: "riso",
+            appearance: "system",
             inputMode: "standard",
             omnibox: "bottom",
             tabs: "top",
@@ -400,6 +550,8 @@ describe("ConfigFiles", () => {
             id: "test",
             name: "Test",
             description: "d",
+            colorscheme: undefined,
+            appearance: undefined,
             inputMode: "standard",
             omnibox: "top",
             tabs: "top",
@@ -408,6 +560,8 @@ describe("ConfigFiles", () => {
             id: "tui",
             name: "TUI",
             description: "TUI look: monospace, framed panels, vim keys.",
+            colorscheme: "rose-pine",
+            appearance: "dark",
             inputMode: "vim",
             omnibox: "top",
             tabs: "top",

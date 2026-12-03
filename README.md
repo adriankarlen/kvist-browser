@@ -158,21 +158,23 @@ prompt mode, where it denies the permission question instead.
 
 ### Commands
 
-| Command                   | Action                                       |
-| ------------------------- | -------------------------------------------- |
-| `:o <url>`, `:open <url>` | Navigate the active tab                      |
-| `:tabnew <url>`           | Open a new tab; homepage if no URL is given  |
-| `:r`, `:reload`           | Reload the active tab                        |
-| `:q`, `:quit`             | Close the active tab                         |
-| `:undo`                   | Reopen the last closed tab                   |
-| `:tab.select <n\|last>`   | Go to tab `n`, or the last tab               |
-| `:downloads`              | Keep the downloads panel open, or let it go  |
-| `:bookmark`               | Bookmark the page, or remove its bookmarks   |
-| `:bookmarks`              | Open the bookmarks panel                     |
-| `:downloads.clear`        | Forget the downloads that have finished      |
-| `:downloads.cancel [n]`   | Stop row `n`, or the newest live transfer    |
-| `:recipe [name]`          | Switch recipe; no name shows the current one |
-| `:qa`                     | Quit Kvist                                   |
+| Command                             | Action                                            |
+| ----------------------------------- | ------------------------------------------------- |
+| `:o <url>`, `:open <url>`           | Navigate the active tab                           |
+| `:tabnew <url>`                     | Open a new tab; homepage if no URL is given       |
+| `:r`, `:reload`                     | Reload the active tab                             |
+| `:q`, `:quit`                       | Close the active tab                              |
+| `:undo`                             | Reopen the last closed tab                        |
+| `:tab.select <n\|last>`             | Go to tab `n`, or the last tab                    |
+| `:downloads`                        | Keep the downloads panel open, or let it go       |
+| `:bookmark`                         | Bookmark the page, or remove its bookmarks        |
+| `:bookmarks`                        | Open the bookmarks panel                          |
+| `:downloads.clear`                  | Forget the downloads that have finished           |
+| `:downloads.cancel [n]`             | Stop row `n`, or the newest live transfer         |
+| `:recipe [name]`                    | Switch recipe; no name shows the current one      |
+| `:colorscheme [name]`, `:colo`      | Switch colorscheme; no name shows the current one |
+| `:appearance [dark\|light\|system]` | Set light or dark; no value shows the current one |
+| `:qa`                               | Quit Kvist                                        |
 
 ### Hint mode
 
@@ -326,16 +328,18 @@ Every command is listed with its description in `src/main/commands.ts`.
 ## Configuration
 
 Kvist reads from `~/.config/kvist/` (or `$XDG_CONFIG_HOME/kvist/`); it's
-yours to hand-edit. Kvist writes there in two cases only. `:recipe` sets the
-`recipe` line in `config.toml` and leaves the rest of the file as it was. The
-first-run wizard creates the files when they are missing (see below). Changes
-are picked up live, no restart needed.
+yours to hand-edit. Kvist writes there in a few cases only. `:recipe`,
+`:colorscheme` and `:appearance` each set their own line in `config.toml` and
+leave the rest of the file as it was. The setup wizard and `kvist://settings`
+save the choices they show (see below). Changes are picked up live, no restart
+needed.
 
 ### First run
 
 On a new install, Kvist opens a short setup wizard over the first page. It
-asks for a recipe, the keys (vim or standard), where the URL bar goes, where
-tabs go and how dense the chrome is, and a search engine. The chrome around
+asks for a recipe, a colorscheme and light or dark, the keys (vim or
+standard), where the URL bar goes, where tabs go and how dense the chrome is,
+and a search engine. The chrome around
 the wizard shows each choice as you make it. Nothing is saved until you
 finish.
 
@@ -355,6 +359,8 @@ yet, so an upgrade never shows it.
 
 ```toml
 recipe = "tui" # the look and defaults to start from. See "Recipes" below.
+colorscheme = "rose-pine" # optional: the recipe's own when absent. See "Colorschemes".
+appearance = "dark" # optional: "dark", "light" or "system"; the recipe's own when absent
 homepage = "https://example.com"
 adblock = true # ad and tracker blocking
 
@@ -522,19 +528,21 @@ but are never enforced. Same lists, different engine.
 ### `config.css`
 
 Everything Kvist ships lives inside `@layer kvist.reset | tokens | recipe |
-components`. Your `config.css` is injected unlayered, and unlayered styles
-always beat layered ones in CSS regardless of selector specificity. So any
-rule you write there overrides Kvist's own styling, without needing to fight
-it on specificity or reach for `!important`. Kvist never writes to
-`config.css`: it is yours. A recipe's CSS goes in the `recipe` layer, under
-your file (see [Recipes](#recipes)).
+colorscheme | components`. Your `config.css` is injected unlayered, and
+unlayered styles always beat layered ones in CSS regardless of selector
+specificity. So any rule you write there overrides Kvist's own styling,
+without needing to fight it on specificity or reach for `!important`. Kvist
+never writes to `config.css`: it is yours. A recipe's CSS goes in the `recipe`
+layer and a colorscheme's in the `colorscheme` layer, both under your file
+(see [Recipes](#recipes) and [Colorschemes](#colorschemes)).
 
 #### Theme tokens
 
 The theme is a three-tier token system:
 
-- **palette**: `--kv-color-*`, what colour things are. Swap these to reskin
-  the whole browser.
+- **palette**: `--kv-color-*`, what colour things are. A
+  [colorscheme](#colorschemes) sets these, so swapping one reskins the whole
+  browser.
 - **metrics**: font, density, spacing, borders, radii, shadows and focus
   (`--kv-border-width`, `--kv-radius`, `--kv-shadow-raised`, and so on).
   Swap these to change the style: flat, bordered, hard shadows or soft ones.
@@ -557,7 +565,8 @@ for the full token list.
 }
 ```
 
-`color-scheme` picks the light or dark value of every palette colour. It
+`color-scheme` picks the light or dark value of every palette colour.
+`appearance` in `config.toml` sets it for you; `config.css` still wins. It
 changes Kvist's own UI only: websites keep following your OS setting. A plain
 value applies in both schemes; use `light-dark(light, dark)` to set one per
 scheme.
@@ -647,7 +656,8 @@ whole borders (`2px solid …`). Set the colour alone with
 
 ### Recipes
 
-A recipe is a starting point: a look, plus defaults for input and layout.
+A recipe is a starting point: a shape and style, plus defaults for colours,
+input and layout.
 Pick one with `recipe = "<name>"` in `config.toml`, or switch live with
 `:recipe <name>`. Three are built in: `modern`, `neobrutalism` and `tui`.
 
@@ -656,21 +666,20 @@ for people who come from a usual browser, or from Arc. It uses the usual
 browser keys (vim is off), with tabs and the URL bar on top. Tabs are rounded
 pills, the URL bar is a field of its own with buttons for downloads and
 bookmarks, and the page sits in a rounded frame. Icons are Lucide line
-icons, the font is your system font, and the palette is violet-tinted. It
-follows your OS between light and dark; set `color-scheme` in `config.css`
-to pin one. On macOS the traffic lights sit in the tab strip.
+icons, the font is your system font, and the colours are the `violet`
+colorscheme. It follows your OS between light and dark; set `appearance` to
+pin one. On macOS the traffic lights sit in the tab strip.
 
 `neobrutalism` is loud and flat: thick ink borders, hard offset shadows,
 bright yellow, pink and blue fills, and a heavy system font. Buttons and tabs
 lift under the pointer and sink when pressed. It uses the usual browser keys,
 with tabs on top and the URL bar at the bottom, so completion lists open
-upwards. Light is cream; dark is graphite, with raised parts darker than the
-background. Borders and shadows are near-black ink in both. It follows your
-OS; set `color-scheme` in `config.css` to pin one.
+upwards. Its colours are the `riso` colorscheme: cream when light, graphite
+when dark, with near-black ink borders and shadows in both. It follows your
+OS; set `appearance` to pin one.
 
-`tui` gives Kvist its TUI look: Rosé Pine (dark, or Rosé Pine Dawn with
-`color-scheme: light`), a monospace font, and framed panels with labels in
-their borders. It uses vim keys, with the tabs and the URL bar on top. A
+`tui` gives Kvist its TUI look: the `rose-pine` colorscheme in dark, a
+monospace font, and framed panels with labels in their borders. It uses vim keys, with the tabs and the URL bar on top. A
 `config.toml` with no `recipe` line gets `tui`, so an upgrade looks and
 behaves as before, and so does an unknown recipe name.
 
@@ -678,13 +687,17 @@ A recipe is a pair of files in `~/.config/kvist/recipes/`. A user recipe
 with the same name as a built-in one replaces it.
 
 - `<name>.css`, required. It goes in `@layer kvist.recipe` and should only set
-  tokens (see [Theme tokens](#theme-tokens)).
-- `<name>.toml`, optional. It sets defaults for `[input]` and `[layout]`:
+  tokens (see [Theme tokens](#theme-tokens)). Leave `--kv-color-*` and
+  `color-scheme` to a colorscheme, so the recipe works with any of them.
+- `<name>.toml`, optional. It sets defaults for `colorscheme`, `appearance`,
+  `[input]` and `[layout]`:
 
 ```toml
 format = 1 # required
 name = "Modern"
 description = "Familiar shortcuts, tabs on top."
+colorscheme = "violet"
+appearance = "system"
 
 [input]
 mode = "standard"
@@ -696,6 +709,43 @@ region = "top"
 Names use lowercase letters, digits and `-`. Your `config.toml` and
 `config.css` sit on top of the recipe, so switching recipes never loses what
 you set yourself. Editing the recipe in use restyles live.
+
+### Colorschemes
+
+A colorscheme is the palette alone: what colour things are, in a light and a
+dark variant. It is separate from the recipe, so any colorscheme works with
+any recipe. Pick one with `colorscheme = "<name>"` in `config.toml`, or switch
+live with `:colorscheme <name>`. Without one, the recipe's own pick applies.
+Three are built in:
+
+- `rose-pine`: [Rosé Pine](https://rosepinetheme.com/) when dark, Rosé Pine
+  Dawn when light. The `tui` recipe's pick.
+- `violet`: soft greys with a violet accent. The `modern` recipe's pick.
+- `riso`: bright print inks, yellow, pink and blue, with near-black ink
+  edges. The `neobrutalism` recipe's pick.
+
+`appearance` picks light or dark for any colorscheme: `"dark"`, `"light"`, or
+`"system"` to follow your OS. Set it in `config.toml` or with
+`:appearance <value>`.
+
+A user colorscheme is one file, `~/.config/kvist/colorschemes/<name>.css`. It
+goes in `@layer kvist.colorscheme` and sets every `--kv-color-*` role, each as
+`light-dark(<light>, <dark>)`. Copy a built-in one from
+[`src/main/colorschemes/`](src/main/colorschemes/) to start. A user
+colorscheme with the same name as a built-in one replaces it, and editing the
+one in use restyles live.
+
+Some recipes read a role in their own way. `neobrutalism` draws its borders
+and hard shadows in `--kv-color-border` and `--kv-color-shadow`, which `riso`
+makes near-black. With a softer colorscheme those edges go soft too. To tune
+one pair, set the roles in `config.css`:
+
+```css
+:root {
+  --kv-color-border: light-dark(#111111, #0e0f14);
+  --kv-color-shadow: light-dark(#111111, #0e0f14);
+}
+```
 
 ### User styles
 
